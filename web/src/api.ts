@@ -56,6 +56,24 @@ export interface Step {
   margin: number;
 }
 
+/** The quarterback a forecast expects to start (the quarterback layer). */
+export interface QbLine {
+  id: string | null;
+  name: string | null;
+  pos: "QB";
+  role: "starter";
+  /** his rating: points per game his offense scores with him, against an average quarterback */
+  value: number;
+  /** fewer career dropbacks than the model counts as experienced (the rating includes a fitted penalty) */
+  new: boolean;
+  /** set when he isn't the team's quarterback of its last game */
+  usual_id?: string;
+  usual_name?: string | null;
+  usual_status?: string | null;
+  /** "out", "doubtful", "injured reserve"... or "not on the roster" */
+  reason?: string | null;
+}
+
 export interface TeamForecast {
   team_id: string;
   /** points scored per game above an average team */
@@ -64,6 +82,8 @@ export interface TeamForecast {
   def: number;
   net: number;
   record: string;
+  /** the expected starting quarterback (empty with the quarterback layer off) */
+  players?: QbLine[];
 }
 
 export interface Forecast extends ForecastNumbers {
@@ -92,6 +112,8 @@ export interface Lock extends ForecastNumbers {
   steps: Step[];
   benchmarks: Benchmarks;
   model_version: string;
+  /** the expected starting quarterbacks when it locked */
+  players?: { home: QbLine[]; away: QbLine[] };
 }
 
 export interface Injury {
@@ -304,6 +326,15 @@ export interface Meta {
   half_life_days: number | null;
   season_carry: number;
   home_field: number;
+  /** the quarterback layer; null when it's off */
+  quarterbacks?: {
+    /** fewer career dropbacks than this: an inexperienced quarterback */
+    new_drops: number;
+    /** the fitted points a game an inexperienced quarterback costs (negative) */
+    new_qb: number;
+    /** each team's quarterback of its last game, best rating first */
+    starters: { team: string; id: string; name: string | null; value: number; new: boolean }[];
+  } | null;
   lock_windows: { early_hours: number; final_start_min: number; final_end_min: number };
   ratings_as_of: string | null;
   backtest: BacktestSummary | null;

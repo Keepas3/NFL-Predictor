@@ -605,3 +605,14 @@ td.strong { font-weight: 600; }
   .cat-seg { border-radius: 12px; }
   .cat-seg button { padding: 0.25rem 0.6rem; }
 }
+
+/* the starting quarterbacks under a forecast's breakdown */
+.starters { margin: 0.8rem 0 0.4rem; }
+.starters h3 { font-size: 0.95rem; margin: 0 0 0.35rem; }
+.starters ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 1.2rem; }
+.starters li { line-height: 1.4; }
+.starter-change { margin-top: 0.1rem; }
+@media (max-width: 640px) { .starters ul { grid-template-columns: 1fr; } }
+.qb-table { margin: 0.6rem 0 1rem; }
+.qb-table summary { cursor: pointer; color: var(--text-secondary); }
+.qb-table table { margin-top: 0.5rem; max-width: 30rem; }

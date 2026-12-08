@@ -59,8 +59,8 @@ def run(now: dt.datetime | None = None) -> bool:
     horizon = (today + dt.timedelta(days=LOOKAHEAD_DAYS)).isoformat()
     upcoming = games[(games["state"] == "pre") & (games["date"] >= today.isoformat()) & (games["date"] <= horizon)]
     upcoming = upcoming[upcoming["home_id"].isin(list(config.teams())) & upcoming["away_id"].isin(list(config.teams()))]
-    forecasts = forecast_upcoming(state, upcoming, params)
     availability = load_availability(set(config.teams()))
+    forecasts = forecast_upcoming(state, upcoming, params, availability)
     log.info("%d forecasts", len(forecasts))
 
     predictions = store.read_jsonl(locks.PREDICTIONS_FILE)

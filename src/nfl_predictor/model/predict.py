@@ -1,11 +1,12 @@
 """Turn the ratings' forecast into the published one, with a breakdown of every step.
 
-    margin = team ratings + home field
+    margin = team ratings (each with the quarterback of its last game) + home field
+             + quarterbacks (the expected starters instead, when one changes)
     total  = base total + total_offset
     P(home win) = Phi(margin / sigma)
 
-The quarterback/injury layer (and rest, travel, weather) will slot in here as extra
-steps, each kept only if the backtest shows it helps.
+Rest, travel and weather can slot in here as extra steps, each kept only if the backtest
+shows it helps.
 """
 
 from __future__ import annotations
@@ -30,14 +31,19 @@ class ModelParams:
         return asdict(self)
 
 
-def combine(params: ModelParams, base: dict) -> dict:
-    """Final forecast from the base prediction. Returns numbers + breakdown."""
+def combine(params: ModelParams, base: dict, usual: dict | None = None) -> dict:
+    """Final forecast from the base prediction (with the expected starting quarterbacks). `usual`:
+    the same with each team's quarterback of its last game; the difference is the Quarterbacks step.
+    Returns numbers + breakdown."""
+    usual = usual or base
     margin = base["margin"]
     total = base["total"] + params.rating.total_offset
     steps = [
-        {"label": "Team ratings", "margin": base["margin"] - base.get("home_court_pts", 0.0)},
-        {"label": "Home field", "margin": base.get("home_court_pts", 0.0)},
+        {"label": "Team ratings", "margin": usual["margin"] - usual.get("home_court_pts", 0.0)},
+        {"label": "Home field", "margin": usual.get("home_court_pts", 0.0)},
     ]
+    if abs(base["margin"] - usual["margin"]) >= 0.005:
+        steps.append({"label": "Quarterbacks", "margin": base["margin"] - usual["margin"]})
     p_home = norm_cdf(margin / params.rating.sigma)
     return {
         "p_home": p_home,

@@ -5,7 +5,7 @@
 
 Seasons (the year each starts): 2015 warm-up only; 2016-2024 fit sigma and the total
 offset; 2025 is the untouched holdout every number in the summary comes from. Rating
-parameters (decay, season carry, ridge) come from scripts/tune.py.
+parameters (decay, season carry, ridge, quarterback settings) come from scripts/tune.py.
 
 Writes reports/backtest.json (everything) and config/backtest_summary.json (the
 headline numbers the website's Methodology page shows).
@@ -35,6 +35,15 @@ def main() -> None:
     tune = df[df["season"].isin(backtest.TUNE_SEASONS)]
     hold = df[df["season"] == backtest.HOLDOUT_SEASON]
     result = backtest.evaluate(hold, params, tune)
+    if params.rating.qb_layer:
+        # The same model without the quarterback layer, to show what the layer adds.
+        plain = dataclasses.replace(params, rating=dataclasses.replace(params.rating, qb_ridge=0.0))
+        _, plain_records = replay(games, plain.rating)
+        pdf = backtest.frame(plain_records, games)
+        without = backtest.evaluate(pdf[pdf["season"] == backtest.HOLDOUT_SEASON], plain,
+                                    pdf[pdf["season"].isin(backtest.TUNE_SEASONS)])["model"]
+        result = {"model": result["model"], "model_without_qbs": without,
+                  **{k: v for k, v in result.items() if k != "model"}}
     current = df[df["season"] > backtest.HOLDOUT_SEASON]
     result_current = backtest.evaluate(current, params, tune) if len(current) > 50 else None
 
@@ -66,7 +75,12 @@ def main() -> None:
             "better_record_accuracy": result["better_record"]["accuracy"],
             "comparisons": result["comparisons"],
             "sigma": result["sigma"],
-            "caveat": "The market line is the one ESPN shows for each game (close to kickoff), so it already knows the starting quarterbacks.",
+            "caveat": ("The backtest gives the model each game's actual starting quarterback, which is normally known before kickoff; "
+                       "live forecasts guess it from the injury report until then. The quarterback settings were tuned on top of the "
+                       "team settings after a version tuned together with them did no better on this season, so for them this season "
+                       "is a little less untouched. The market line is the one ESPN shows for each game, close to kickoff."
+                       if params.rating.qb_layer else
+                       "The market line is the one ESPN shows for each game (close to kickoff), so it already knows the starting quarterbacks."),
         }
         (config.CONFIG_DIR / "backtest_summary.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
         print("wrote config/params.json and config/backtest_summary.json")

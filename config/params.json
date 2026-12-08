@@ -1,10 +1,12 @@
 {
- "version": "2026-12-07",
+ "version": "2026-12-08",
  "rating": {
   "xi": 0.005,
   "season_carry": 1.0,
   "ridge": 4.0,
-  "sigma": 12.0,
-  "total_offset": -0.04
+  "sigma": 12.9,
+  "total_offset": -0.3,
+  "qb_ridge": 6.0,
+  "qb_new_drops": 600.0
  }
 }

@@ -289,6 +289,9 @@ def export(
         "half_life_days": round(math.log(2) / params.rating.xi) if params.rating.xi > 0 else None,
         "season_carry": params.rating.season_carry,
         "home_field": round(ratings.home, 2),
+        # the quarterback layer (ratings.py): None when it's off
+        "quarterbacks": {"new_drops": params.rating.qb_new_drops, "new_qb": round(ratings.new_qb, 2),
+                         "starters": _starter_ratings(ratings, state)} if ratings.qb_layer else None,
         "lock_windows": {"early_hours": lock_rules.EARLY_LOCK_HOURS, "final_start_min": lock_rules.FINAL_WINDOW_START_MIN,
                          "final_end_min": lock_rules.FINAL_WINDOW_END_MIN},
         "ratings_as_of": state.last_day,
@@ -303,6 +306,17 @@ def export(
 
     _swap_in(tmp, out_dir)
     return digest
+
+
+def _starter_ratings(ratings, state: ReplayState) -> list[dict]:
+    """Each team's quarterback of its last game and his rating, best first (the Methodology page)."""
+    rows = []
+    for t in config.teams().values():
+        qb = ratings.team(t.id).qb
+        if qb:
+            rows.append({"team": t.abbr, "id": qb, "name": state.qb.names.get(qb), "value": round(ratings.qb_value(qb), 2),
+                         "new": ratings.is_new(qb)})
+    return sorted(rows, key=lambda r: -r["value"])
 
 
 def _swap_in(tmp: Path, out_dir: Path) -> None:

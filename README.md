@@ -18,7 +18,10 @@ stats and news load straight from ESPN in the visitor's browser, so there is no 
   - News and Games fold away with the arrow beside their headings.
 - **Game pages.**
   - **Forecast:** the win chance, the predicted score, spread and total (each explained), and
-    the steps that build it (team ratings, then home field).
+    the steps that build it (team ratings, home field, then a backup quarterback when one is
+    expected to start).
+  - **Starting quarterbacks:** each team's expected starter and his rating, and who he replaces
+    when the usual starter is listed out.
   - **Injury report:** both teams' listed players, most serious first.
   - **Comparison:** once the forecast is locked, ESPN's FPI and the betting market for the same game.
   - **Once a game starts:** the score by quarter, top performers, the scoring summary, the win
@@ -58,11 +61,22 @@ lists the sports).
    and the same the other way round. Recent games weigh most (a tuned 139-day half-life, so last
    season's final games count about a third by the next kickoff), and ratings are pulled
    toward average until a team has played enough to earn its number.
-2. **Home field.** One league-wide term fitted with the ratings, switched off at neutral sites
+2. **Quarterbacks.** A team's offense is split into the team itself and whoever plays
+   quarterback. Every quarterback with a game of 10 or more passes gets his own rating, fitted
+   in the same regression, weighted by his share of the team's dropbacks (passes plus sacks)
+   in each game, and pulled toward zero until he has played enough. A quarterback with fewer
+   than 600 career dropbacks also gets a shared "inexperienced" term, fitted from the data
+   (about −3 points). So when a backup starts, the offense loses the gap between the two.
+   - **Who starts:** the team's quarterback from its last game, unless ESPN's injury report
+     lists him out, doubtful or on a reserve list, or he has left the roster. Then it is the
+     healthy rostered quarterback with the most dropbacks for the team this season (then ever).
+   - The breakdown shows the change as its own step, so the team rating step still means the
+     team with its usual quarterback.
+3. **Home field.** One league-wide term fitted with the ratings, switched off at neutral sites
    (international games, the Super Bowl).
-3. **Win chance.** `Phi(margin / sigma)`, with sigma (about 12 points) fitted on past games.
+4. **Win chance.** `Phi(margin / sigma)`, with sigma (about 13 points) fitted on past games.
 
-Not in the model yet: quarterback changes and other injuries, rest and short weeks, travel and
+Not in the model yet: injuries to anyone but the quarterback, rest and short weeks, travel and
 weather. The 2025 season is held out to judge the model honestly (`scripts/backtest.py`).
 
 ## Locks: which forecast gets graded
@@ -182,18 +196,27 @@ earlier games (`reports/backtest.json` has the full output).
 
 | | Games | Winners | Brier | Log loss | Margin error | Total error |
 |---|---|---|---|---|---|---|
-| This model (ratings + home field) | 285 | 64.0% | 0.2225 | 0.6366 | 10.18 | 10.61 |
+| This model (ratings, quarterbacks, home field) | 285 | 65.4% | 0.2175 | 0.6252 | 10.06 | 10.64 |
+| Without the quarterback layer | 285 | 64.0% | 0.2225 | 0.6366 | 10.18 | 10.61 |
 | Always pick home | 285 | 53.5% | 0.2482 | 0.6913 | | |
 | Team with the better record | 285 | 65.8% | | | | |
 | Betting market | 271 | 67.0% | 0.2101 | 0.6076 | 9.64 | 10.47 |
-| This model, same games as the market | 271 | 64.0% | 0.2212 | 0.6335 | 10.19 | 10.62 |
+| This model, same games as the market | 271 | 65.9% | 0.2163 | 0.6226 | 10.06 | 10.62 |
 
-- Clearly better than always picking home: log loss −0.055 (95% interval −0.091 to −0.018).
-- The better-record pick won more games in 2025 (about five more of 285), and in 2024 and so
-  far in 2026 too. Over all eleven seasons from 2016 the model picks more winners (63.9% vs
-  61.4% of 2,953 games), mostly early in each season, when records say little.
-- The market is clearly better (log loss +0.026, interval +0.003 to +0.049), as expected for a
-  model that sees only scores: the market knows who is playing quarterback.
+- Clearly better than always picking home: log loss −0.066 (95% interval −0.107 to −0.027).
+- **Quarterbacks.** The layer lowers log loss in every season from 2015 to 2026: by 0.011 in
+  2025 (0.043 on the 62 games where a team's quarterback changed) and 0.006 a season on
+  2016 to 2024. The backtest gives the model each game's actual starter, which is normally
+  known before kickoff; live forecasts take him from the injury report until then.
+- The QB settings were tuned on top of the team settings fitted without quarterbacks.
+  Re-tuning everything together fitted 2016 to 2024 better (slower decay, a heavier team
+  ridge) but was no better than the old model on 2025 or 2026, so the staged version is used.
+  That comparison looked at 2025, so the 2025 numbers are a little less untouched than before.
+- The better-record pick won about one more game of 285 in 2025, and more in 2024; so far in
+  2026 the model is ahead. Over all eleven seasons from 2016 the model picks more winners
+  (64.6% vs 61.5% of 2,954 games), mostly early in each season, when records say little.
+- The market is still better (log loss +0.015, interval −0.005 to +0.035; it was +0.026 before
+  quarterbacks): it also knows about other injuries, weather and late news.
 - Capping blowouts helped only a little on the tuning seasons (log loss −0.0025) and would
   shrink the spreads shown, so it is not used.
 - Betting lines come from each game's ESPN summary, or for most of 2023 to 2025 from ESPN's
@@ -208,8 +231,11 @@ earlier games (`reports/backtest.json` has the full output).
 
 ## Honest limits
 
-- The model knows only scores: a backup quarterback starting today is not in the number until
-  the games with that quarterback are. The injury report is shown next to the forecast for that reason.
+- Besides the quarterback, the model knows only scores: a missing receiver, tackle or pass
+  rusher is not in the number. The injury report is shown next to the forecast for that reason.
+- The expected starter comes from ESPN's injury report. A late decision ("questionable",
+  then out) changes the forecast only when the report does, and a quarterback who has never
+  played gets only the shared "inexperienced" rating.
 - Seventeen games is a short season, so early-season ratings lean on last year's.
 - The betting market usually beats a public model like this one. The Track record compares them
   on the same games.

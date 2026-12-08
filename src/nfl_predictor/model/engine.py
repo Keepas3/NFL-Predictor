@@ -13,7 +13,9 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from nfl_predictor import config
+from nfl_predictor import config, store
+from nfl_predictor.model import quarterbacks
+from nfl_predictor.model.quarterbacks import QbData
 from nfl_predictor.model.ratings import RatingParams, Ratings, RatingState
 
 
@@ -23,6 +25,7 @@ class ReplayState:
     records: dict[tuple[int, str], list[int]] = field(default_factory=lambda: defaultdict(lambda: [0, 0, 0]))
     last_day: dt.date | None = None
     last_season: int | None = None
+    qb: QbData = field(default_factory=QbData)  # who played quarterback (empty: layer off)
 
     def ratings_on(self, day: dt.date, season: int) -> Ratings:
         """Ratings as of the morning of `day` (decays the state forward; never backward)."""
@@ -46,8 +49,9 @@ def finished_games(games: pd.DataFrame) -> pd.DataFrame:
     return done.sort_values(["date", "tip_utc", "game_id"])
 
 
-def new_state(rating_params: RatingParams) -> ReplayState:
-    return ReplayState(ratings=RatingState(sorted(config.teams()), rating_params))
+def new_state(rating_params: RatingParams, qb: QbData | None = None) -> ReplayState:
+    qb = qb or QbData()
+    return ReplayState(ratings=RatingState(sorted(config.teams()), rating_params, qb.ids), qb=qb)
 
 
 def replay(
@@ -56,12 +60,16 @@ def replay(
     collect: bool = True,
     history: dict[str, dict[str, float]] | None = None,
     history_season: int | None = None,
+    qb: QbData | None = None,
 ) -> tuple[ReplayState, list[dict]]:
     """Run every finished game through the model.
 
     `history`, if given, is filled with each game day's morning net ratings ({date: {team_id: net}})
-    for game days of `history_season`."""
-    state = new_state(rating_params)
+    for game days of `history_season`. `qb`: who played quarterback (quarterbacks.build); built from
+    the stored box scores when the rating parameters turn the quarterback layer on and none is given."""
+    if qb is None and rating_params.qb_layer:
+        qb = quarterbacks.build(store.load_box(), games)
+    state = new_state(rating_params, qb)
     done = finished_games(games)
     out: list[dict] = []
     for date_str, day_games in done.groupby("date", sort=True):
@@ -75,7 +83,9 @@ def replay(
             out.extend(_pregame_record(state, ratings, g, season) for g in rows)
         for g in rows:
             hp, ap = float(g.home_pts), float(g.away_pts)
-            state.ratings.add_game(g.home_id, g.away_id, hp, ap, bool(g.neutral))
+            state.ratings.add_game(g.home_id, g.away_id, hp, ap, bool(g.neutral),
+                                   home_qbs=state.qb.drops.get((g.game_id, g.home_id)),
+                                   away_qbs=state.qb.drops.get((g.game_id, g.away_id)))
             if hp == ap:
                 state.records[(season, g.home_id)][2] += 1
                 state.records[(season, g.away_id)][2] += 1
@@ -88,7 +98,10 @@ def replay(
 
 
 def _pregame_record(state: ReplayState, ratings: Ratings, g, season: int) -> dict:
-    base = ratings.predict(g.home_id, g.away_id, bool(g.neutral))
+    # the quarterbacks a forecast before kickoff would have known (quarterbacks.build)
+    home_qb, away_qb = state.qb.starters.get((g.game_id, g.home_id)), state.qb.starters.get((g.game_id, g.away_id))
+    base = ratings.predict(g.home_id, g.away_id, bool(g.neutral), home_qb, away_qb)
+    usual = ratings.predict(g.home_id, g.away_id, bool(g.neutral))
     return {
         "game_id": g.game_id,
         "date": g.date,
@@ -104,6 +117,12 @@ def _pregame_record(state: ReplayState, ratings: Ratings, g, season: int) -> dic
         "total": float(g.home_pts) + float(g.away_pts),
         "base_margin": base["margin"],
         "base_total": base["total"],
+        # the same with each team's quarterback of its last game: what a QB-blind forecast assumes
+        "usual_margin": usual["margin"],
+        "home_qb": home_qb,
+        "away_qb": away_qb,
+        "home_qb_changed": bool(home_qb and ratings.team(g.home_id).qb and home_qb != ratings.team(g.home_id).qb),
+        "away_qb_changed": bool(away_qb and ratings.team(g.away_id).qb and away_qb != ratings.team(g.away_id).qb),
         "home_record": state.record_of(season, g.home_id),
         "away_record": state.record_of(season, g.away_id),
     }

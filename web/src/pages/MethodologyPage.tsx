@@ -1,8 +1,11 @@
 import { useMeta } from "../api";
-import { num, pct } from "../format";
+import { TeamMark } from "../components/bits";
+import { PlayerName } from "../components/players";
+import { num, pct, signed } from "../format";
 
 const VARIANT_NAMES: Record<string, string> = {
-  model: "This model (ratings + home field)",
+  model: "This model",
+  model_without_qbs: "This model without quarterbacks",
   always_home: "Always pick the home team",
   market: "Betting market (line near kickoff)",
   model_on_market_games: "This model, same games as the market",
@@ -12,6 +15,8 @@ export function MethodologyPage() {
   const meta = useMeta();
   const bt = meta.data?.backtest;
   const lw = meta.data?.lock_windows;
+  const qb = meta.data?.quarterbacks ?? null;
+  let n = 1;
   return (
     <section className="prose">
       <h1>How the forecasts work</h1>
@@ -20,7 +25,7 @@ export function MethodologyPage() {
         The forecast is built in layers, and the game page shows how much each one moved the number.
       </p>
 
-      <h2>1. Team ratings: points scored and allowed</h2>
+      <h2>{n++}. Team ratings: points scored and allowed</h2>
       <p>
         Each team gets an offense rating (points it scores per game more than an average team would, against an average defense) and a
         defense rating (points it keeps off the board). They are fitted to every score since 2015, so a predicted score is
@@ -41,13 +46,55 @@ export function MethodologyPage() {
         to earn its number, which matters with only 17 games a season: early on, last season's ratings still carry a lot.
       </p>
 
-      <h2>2. Home field</h2>
+      {qb && (
+        <>
+          <h2>{n++}. Quarterbacks</h2>
+          <p>
+            Every quarterback has a rating of his own, fitted together with the team ratings: a team's points come from its offense, its
+            quarterbacks (in proportion to the dropbacks each took) and the opponent's defense.
+          </p>
+          <p className="formula">home points = league average + half of home field + home offense + home quarterback − away defense</p>
+          <p>
+            Teams that changed quarterbacks are what tell a quarterback apart from the rest of his offense. When a team has had the same one for
+            years the scores alone can't split them, so both are pulled toward average and the strength of those pulls, tuned on past seasons,
+            decides the split. A quarterback with fewer than {num(qb.new_drops, 0)} career dropbacks also carries a fitted penalty, now{" "}
+            {signed(qb.new_qb)} points a game: that is how a backup's first starts are rated.
+          </p>
+          <p>
+            Before a game the expected starter is the team's quarterback of its last game, unless ESPN's injury report lists him Out, Doubtful,
+            on injured reserve or suspended, or he has left the roster. Then it is the healthy quarterback on the roster who has thrown the most
+            for the team. The game page names both starters, and the forecast shows the change as its own step.
+          </p>
+          {qb.starters.length > 0 && (
+            <details className="qb-table">
+              <summary>Each team's quarterback of its last game, by rating</summary>
+              <table className="table compact">
+                <thead>
+                  <tr><th>Team</th><th>Quarterback</th><th className="num">Rating</th></tr>
+                </thead>
+                <tbody>
+                  {qb.starters.map((r) => (
+                    <tr key={r.team}>
+                      <td><TeamMark abbr={r.team} size={18} link /></td>
+                      <td><PlayerName id={r.id} name={r.name} />{r.new && <span className="muted small"> · inexperienced</span>}</td>
+                      <td className="num">{signed(r.value)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="muted small">Points per game his offense scores with him, against an average quarterback.</p>
+            </details>
+          )}
+        </>
+      )}
+
+      <h2>{n++}. Home field</h2>
       <p>
         One league-wide number, fitted with the ratings: about {meta.data ? num(meta.data.home_field) : "–"} points of margin at the moment. It is
         switched off at neutral sites, such as games in London, Munich or São Paulo and the Super Bowl.
       </p>
 
-      <h2>3. From margin to win chance</h2>
+      <h2>{n++}. From margin to win chance</h2>
       <p>
         The ratings give both scores, so they give the margin and the total. The win chance treats the real margin as the predicted margin plus
         noise of about {num(meta.data?.sigma ?? null)} points, a spread measured from past games. Football margins bunch at 3 and 7 points, so
@@ -57,11 +104,18 @@ export function MethodologyPage() {
 
       <h2>What isn't in the model yet</h2>
       <ul>
-        <li>
-          <b>Quarterbacks and injuries.</b> A starting quarterback missing a game moves a betting line by several points; this model does not
-          see it yet. Until it does, trust the market over this site whenever a starter is out. The injury report is saved at every lock so that
-          layer can be fitted and tested on real data.
-        </li>
+        {qb ? (
+          <li>
+            <b>Other injuries.</b> Only the quarterback is in the number. A missing star receiver, left tackle or pass rusher is not, so the market
+            knows more than this site when one is out. The injury report is saved at every lock so such a layer could be fitted on real data.
+          </li>
+        ) : (
+          <li>
+            <b>Quarterbacks and injuries.</b> A starting quarterback missing a game moves a betting line by several points; this model does not
+            see it yet. Until it does, trust the market over this site whenever a starter is out. The injury report is saved at every lock so that
+            layer can be fitted and tested on real data.
+          </li>
+        )}
         <li><b>Rest, travel and weather.</b> Byes, short weeks after Thursday games, long trips and wind will each be added only if they help on past seasons.</li>
       </ul>
 

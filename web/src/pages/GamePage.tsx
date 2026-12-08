@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import type { Forecast, GameDetail, Lock } from "../api";
 import { NotFound, useGame, usePastGames, useSeasons } from "../api";
 import { finalLabel } from "../components/seasons";
-import { Breakdown, TeamInjuries } from "../components/Breakdown";
+import { Breakdown, Starters, startersOf, TeamInjuries } from "../components/Breakdown";
 import { ColTip, Failed, GameLinksOut, GradeMark, LockBadge, Loading, TeamLogo, TeamMark, useTeams, WinBar, WinLoss } from "../components/bits";
 import { dateTime, longDate, num, pct, ptsClass, signed, SPREAD_TIP, spreadLabel, spreadWords, tipTime, TOTAL_TIP, totalWords } from "../format";
 import { mergeLive, useLiveBox, useLiveScoreboard } from "../live";
@@ -195,11 +195,21 @@ function CurrentGame({ id }: { id: string }) {
               <div className="section">
                 <h2>Why this number</h2>
                 <Breakdown steps={shown.steps} home={g.home} away={g.away} margin={shown.margin} />
-                <p className="muted small">
-                  Points of margin from each layer. Team ratings come from past games' scores, recent ones counting most, each judged
-                  against the opponent's strength. Home field is one league-wide number, zero at a neutral site. Quarterback changes
-                  and injuries are not in the model yet: when a starting quarterback is out, trust the betting line more than this number.
-                </p>
+                <Starters qbs={startersOf(shown)} home={g.home} away={g.away} />
+                {startersOf(shown) ? (
+                  <p className="muted small">
+                    Points of margin from each layer. Team ratings come from past games' scores, recent ones counting most, each judged
+                    against the opponent's strength, with each team's quarterback of its last game. Quarterbacks: the change when the
+                    injury report (or the roster) puts someone else under center. Home field is one league-wide number, zero at a neutral
+                    site. Other injuries are not in the model.
+                  </p>
+                ) : (
+                  <p className="muted small">
+                    Points of margin from each layer. Team ratings come from past games' scores, recent ones counting most, each judged
+                    against the opponent's strength. Home field is one league-wide number, zero at a neutral site. This forecast is from
+                    before the quarterback layer: when a starting quarterback was out, the betting line knew more than this number.
+                  </p>
+                )}
               </div>
             </>
           )}

@@ -10,6 +10,7 @@ betting market (the line ESPN shows for each game, stored with its box score).
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import numpy as np
@@ -129,3 +130,12 @@ def rating_params_grid() -> list[RatingParams]:
             for ridge in (1.0, 2.0, 4.0, 8.0):
                 grid.append(RatingParams(xi=xi, season_carry=carry, ridge=ridge))
     return grid
+
+
+def qb_params_grid(team: RatingParams) -> list[RatingParams]:
+    """Grid for the quarterback layer on top of the team settings already tuned without it.
+    Staged on purpose: re-tuning decay and the team ridge together with the quarterback terms
+    fitted 2016-2024 better (slower decay, a heavier team ridge) but did worse on 2025 and 2026."""
+    return [dataclasses.replace(team, qb_ridge=qb_ridge, qb_new_drops=new_drops)
+            for qb_ridge in (2.0, 4.0, 6.0, 8.0, 12.0)
+            for new_drops in (400.0, 600.0, 800.0, 1000.0)]

@@ -1,6 +1,6 @@
 import { Link } from "react-router";
-import type { Injury, Step } from "../api";
-import { sameWord } from "../format";
+import type { Forecast, Injury, Lock, QbLine, Step } from "../api";
+import { sameWord, signed } from "../format";
 import { StatusPill, TeamMark } from "./bits";
 import { PlayerName } from "./LiveStats";
 
@@ -40,6 +40,50 @@ export function Breakdown({ steps, home, away, margin }: { steps: Step[]; home: 
 }
 
 /** "back Dec 20"; the year too when it isn't the game's ("Oct 1, 2027"). */
+/** Each team's expected starting quarterback, from a forecast or a lock; null before the quarterback layer. */
+export function startersOf(f: Forecast | Lock): { home: QbLine | null; away: QbLine | null } | null {
+  const pick = (side: "home" | "away") =>
+    ("teams" in f ? f.teams?.[side]?.players : (f as Lock).players?.[side])?.find((p) => p.pos === "QB") ?? null;
+  const home = pick("home"), away = pick("away");
+  return home || away ? { home, away } : null;
+}
+
+/** "Starting quarterbacks": who the forecast has under center, his rating, and who he replaces. */
+export function Starters({ qbs, home, away }: { qbs: { home: QbLine | null; away: QbLine | null } | null; home: string; away: string }) {
+  if (!qbs) return null;
+  return (
+    <div className="starters">
+      <h3>Starting quarterbacks</h3>
+      <ul>
+        {([["away", away], ["home", home]] as const).map(([side, abbr]) => {
+          const q = qbs[side];
+          return (
+            <li key={side}>
+              <TeamMark abbr={abbr} size={18} label="none" />{" "}
+              {q ? (
+                <>
+                  <strong>{q.id ? <PlayerName id={q.id} name={q.name} /> : (q.name ?? "Unknown backup")}</strong>{" "}
+                  <span className="muted small" title="His offense's points per game with him, against an average quarterback">
+                    {signed(q.value)} pts{q.new ? " · inexperienced" : ""}
+                  </span>
+                  {q.usual_id && (
+                    <div className="muted small starter-change">
+                      In for <PlayerName id={q.usual_id} name={q.usual_name ?? "the usual starter"} />
+                      {q.reason === "not on the roster" ? ", no longer on the roster" : <>, listed <StatusPill status={q.usual_status ?? null} /></>}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <span className="muted">Not known</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function returnLabel(date: string, gameDate: string): string {
   const d = new Date(`${date.slice(0, 10)}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return "";
