@@ -131,19 +131,24 @@ results shown on the "How it works" page. Both are committed, so changes are rev
 ## Deploying
 
 This repository deploys itself: every run of the **Tick** workflow that changes the site data
-rebuilds the site and publishes it to GitHub Pages. To set it up:
+rebuilds the site and publishes it to GitHub Pages, and so does every push to `main` and every
+run by hand with "force" ticked. To set it up:
 
 1. Use a **public** GitHub repository. Runner minutes are free there, and ten-minute pings
    would use up a private repo's monthly allowance.
-2. Push `main` and the `data` branch:
+2. Turn on Pages first: *Settings → Pages → Build and deployment → Source: GitHub Actions*.
+   (Pushing `main` starts a deploy, which fails while Pages is off.)
+3. Push the `data` branch, then `main` (the run that the push to `main` starts reads `data`):
    ```powershell
    git remote add origin https://github.com/<you>/<repo>.git
-   git push -u origin main
    git -C state push -u origin data
+   git push -u origin main
    ```
-3. Turn on Pages: *Settings → Pages → Build and deployment → Source: GitHub Actions*.
-4. Run the **Tick** workflow once by hand (*Actions → Tick → Run workflow*, tick "force").
-   The site appears at `https://<you>.github.io/<repo>/`.
+4. Into an empty repository, the first branch pushed becomes the default. Set it back:
+   *Settings → General → Default branch → `main`*. GitHub runs the hourly backstop only from the
+   default branch's workflows.
+5. The site appears at `https://<you>.github.io/<repo>/`. To republish it any time, run the
+   **Tick** workflow by hand (*Actions → Tick → Run workflow*, tick "force").
 
 ### Turning on the pinger
 

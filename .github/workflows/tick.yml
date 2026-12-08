@@ -95,10 +95,12 @@ jobs:
           git commit -q -m "$message"
           git push origin HEAD:data
 
+      # A push or a forced run always redeploys (a forced run is how you republish the site,
+      # e.g. after turning Pages on); a pinger or cron run only when the site data changed.
       - name: Should the site be redeployed?
         id: decide
         run: |
-          if [ "${{ steps.check.outputs.due }}" = "true" ] && { [ "${{ steps.tick.outputs.changed }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; }; then
+          if [ "${{ steps.check.outputs.due }}" = "true" ] && { [ "${{ steps.tick.outputs.changed }}" = "true" ] || [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.force }}" = "true" ]; }; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=false" >> "$GITHUB_OUTPUT"
