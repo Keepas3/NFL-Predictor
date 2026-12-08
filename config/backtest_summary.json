@@ -14,6 +14,14 @@
  "games": 285,
  "variants": {
   "model": {
+   "accuracy": 0.6333333333333333,
+   "brier": 0.21261986000415842,
+   "log_loss": 0.614270841583262,
+   "margin_mae": 9.906018185387305,
+   "total_mae": 10.73006143096435,
+   "n": 285
+  },
+  "model_without_injuries": {
    "accuracy": 0.6543859649122807,
    "brier": 0.21749937860847107,
    "log_loss": 0.6251955581129208,
@@ -46,32 +54,32 @@
    "n": 271
   },
   "model_on_market_games": {
-   "accuracy": 0.6586715867158671,
-   "brier": 0.2162854467728084,
-   "log_loss": 0.6225670106761569,
-   "margin_mae": 10.056573460100182,
-   "total_mae": 10.623108080544407,
+   "accuracy": 0.6402214022140221,
+   "brier": 0.21109615777292512,
+   "log_loss": 0.6107932811053592,
+   "margin_mae": 9.894068113206126,
+   "total_mae": 10.688143224217049,
    "n": 271
   }
  },
  "better_record_accuracy": 0.6578947368421053,
  "comparisons": {
   "model vs always home (log loss)": {
-   "mean_diff": -0.06605741189151444,
-   "lo": -0.10651303886489083,
-   "hi": -0.026757480931787453
+   "mean_diff": -0.07698212842117325,
+   "lo": -0.11781256800845233,
+   "hi": -0.03675452004752233
   },
   "model vs always home (brier)": {
-   "mean_diff": -0.030674873396217325,
-   "lo": -0.04836035009421911,
-   "hi": -0.013188264235034827
+   "mean_diff": -0.03555439200053001,
+   "lo": -0.053498186725310606,
+   "hi": -0.017948404595303235
   },
   "model vs market (log loss)": {
-   "mean_diff": 0.01498155328410283,
-   "lo": -0.00537789741690267,
-   "hi": 0.035096334559818206
+   "mean_diff": 0.0032078237133050104,
+   "lo": -0.015353807585411928,
+   "hi": 0.021812526859299873
   }
  },
- "sigma": 12.899999999999983,
- "caveat": "The backtest gives the model each game's actual starting quarterback, which is normally known before kickoff; live forecasts guess it from the injury report until then. The quarterback settings were tuned on top of the team settings after a version tuned together with them did no better on this season, so for them this season is a little less untouched. The market line is the one ESPN shows for each game, close to kickoff."
+ "sigma": 12.999999999999982,
+ "caveat": "The backtest gives the model each game's actual starting quarterback and inactive list, both normally known before kickoff; live forecasts take them from the injury report until then. The quarterback settings were tuned on top of the team settings after a version tuned together with them did no better on this season, so for them this season is a little less untouched. The market line is the one ESPN shows for each game, close to kickoff."
 }

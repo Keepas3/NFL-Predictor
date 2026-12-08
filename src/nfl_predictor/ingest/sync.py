@@ -1,4 +1,4 @@
-"""Bring the state files up to date from ESPN: scoreboards, then box scores of finished games."""
+"""Bring the state files up to date from ESPN: scoreboards, then box scores and starting lineups of finished games."""
 
 from __future__ import annotations
 
@@ -131,6 +131,82 @@ def fetch_missing_boxes(games: pd.DataFrame, seasons: Iterable[int] | None = Non
             filled += 1
     for season, season_rows in by_season.items():
         store.append_box(season, season_rows)
+    return filled
+
+
+_positions: dict[str, str] = {}
+
+
+def position_abbrev(position_id: str | None) -> str:
+    if not position_id:
+        return ""
+    if position_id not in _positions:
+        try:
+            _positions[position_id] = espn.position(position_id).get("abbreviation") or ""
+        except Exception as exc:
+            log.warning("position %s failed: %s", position_id, exc)
+            return ""
+    return _positions[position_id]
+
+
+def fetch_missing_lineups(games: pd.DataFrame, seasons: Iterable[int] | None = None, limit: int | None = None,
+                          since: dt.date | None = None) -> int:
+    """Starting lineups and who dressed (ESPN's game rosters) for finished games that have none
+    on file, appended to lineups/{season}.csv and actives/{season}.csv. Returns the number of
+    games filled."""
+    todo = games[(games["state"] == "post") & games["completed"]]
+    if since is not None:
+        todo = todo[todo["date"] >= since.isoformat()]
+    if seasons is not None:
+        todo = todo[todo["season"].astype(int).isin(list(seasons))]
+    held = store.load_actives(sorted({int(s) for s in todo["season"]}))
+    todo = todo[~todo["game_id"].isin(set(held["game_id"]))].sort_values("date")
+    if limit is not None:
+        todo = todo.head(limit)
+    if todo.empty:
+        return 0
+
+    settled = (config.today_et() - dt.timedelta(days=3)).isoformat()
+
+    def fetch(job) -> list[dict] | None:
+        game_id, team_id, date = job
+        # a game from the last few days may not have its starters filled in yet: don't keep that answer
+        ttl = espn.FOREVER if date < settled else 3600
+        try:
+            return espn.game_roster(game_id, team_id, ttl_seconds=ttl).get("entries") or []
+        except Exception as exc:
+            log.warning("game roster %s/%s failed: %s", game_id, team_id, exc)
+            return None
+
+    rows = list(todo.itertuples(index=False))
+    jobs = [(row.game_id, str(team), row.date) for row in rows for team in (row.home_id, row.away_id)]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        results = {job[:2]: entries for job, entries in zip(jobs, pool.map(fetch, jobs))}
+    by_season: dict[int, list[dict]] = defaultdict(list)
+    actives: dict[int, list[dict]] = defaultdict(list)
+    filled = 0
+    for row in rows:
+        game_rows, game_actives = [], []
+        for team in (str(row.home_id), str(row.away_id)):
+            entries = results.get((row.game_id, team)) or []
+            starters = [{"game_id": row.game_id, "date": row.date, "team_id": team, "athlete_id": e["id"],
+                         "name": e.get("name"), "pos": position_abbrev(e.get("pos_id"))}
+                        for e in entries if e.get("starter") and e.get("id")]
+            dressed = sorted(e["id"] for e in entries if e.get("active") and e.get("id"))
+            sat = sorted(e["id"] for e in entries if not e.get("active") and e.get("id"))
+            if starters and dressed:
+                game_rows += starters
+                game_actives.append({"game_id": row.game_id, "date": row.date, "team_id": team,
+                                     "active_ids": " ".join(dressed), "inactive_ids": " ".join(sat)})
+        if game_rows:
+            by_season[int(row.season)].extend(game_rows)
+            actives[int(row.season)].extend(game_actives)
+            filled += 1
+        else:
+            log.warning("game %s has no starters listed", row.game_id)
+    for season, season_rows in by_season.items():
+        store.append_lineups(season, season_rows)
+        store.append_actives(season, actives[season])
     return filled
 
 

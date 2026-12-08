@@ -236,7 +236,7 @@ def export(
                             "win_share": round((w + ti / 2) / (w + l + ti), 3) if w + l + ti else None,
                             "conference": t.conference, "division": t.division})
     _write(tmp, "ratings.json", {"as_of": state.last_day, "home_field": round(ratings.home, 2),
-                                 "league_pts": round(ratings.mu, 1), "teams": rating_rows})
+                                 "league_pts": round(ratings.league_pts, 1), "teams": rating_rows})
 
     # teams
     for t in config.teams().values():
@@ -292,6 +292,10 @@ def export(
         # the quarterback layer (ratings.py): None when it's off
         "quarterbacks": {"new_drops": params.rating.qb_new_drops, "new_qb": round(ratings.new_qb, 2),
                          "starters": _starter_ratings(ratings, state)} if ratings.qb_layer else None,
+        # the injury layer (lineups.py): None when it's off
+        "injuries": {"alpha": params.rating.inj_alpha, "pooled": params.rating.inj_pooled,
+                     "coefs": {g: round(v, 2) for g, v in ratings.inj.items()}}
+                    if ratings.inj else None,
         "lock_windows": {"early_hours": lock_rules.EARLY_LOCK_HOURS, "final_start_min": lock_rules.FINAL_WINDOW_START_MIN,
                          "final_end_min": lock_rules.FINAL_WINDOW_END_MIN},
         "ratings_as_of": state.last_day,

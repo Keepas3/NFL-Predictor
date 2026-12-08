@@ -18,10 +18,12 @@ stats and news load straight from ESPN in the visitor's browser, so there is no 
   - News and Games fold away with the arrow beside their headings.
 - **Game pages.**
   - **Forecast:** the win chance, the predicted score, spread and total (each explained), and
-    the steps that build it (team ratings, home field, then a backup quarterback when one is
-    expected to start).
+    the steps that build it (team ratings, home field, a backup quarterback when one is
+    expected to start, then other missing starters).
   - **Starting quarterbacks:** each team's expected starter and his rating, and who he replaces
     when the usual starter is listed out.
+  - **Other starters out:** the regulars the injury report rules out, each with how often he
+    has started lately and what his absence costs his team.
   - **Injury report:** both teams' listed players, most serious first.
   - **Comparison:** once the forecast is locked, ESPN's FPI and the betting market for the same game.
   - **Once a game starts:** the score by quarter, top performers, the scoring summary, the win
@@ -72,12 +74,25 @@ lists the sports).
      healthy rostered quarterback with the most dropbacks for the team this season (then ever).
    - The breakdown shows the change as its own step, so the team rating step still means the
      team with its usual quarterback.
-3. **Home field.** One league-wide term fitted with the ratings, switched off at neutral sites
+3. **Other missing starters.** ESPN's game rosters say who started each game and who dressed.
+   Each player has a start rate with his team that moves 15% of the way toward 1 after a game
+   he starts and toward 0 after one he doesn't, so a regular sits near 1. A regular who didn't
+   dress is missing: inactive, on injured reserve, or gone from the team (his rate then fades
+   game by game). A side's missing value is the total start rate of its
+   missing regulars on offense (line, receivers and tight ends, backs) and on defense (line,
+   linebackers, defensive backs); quarterbacks, kickers and punters are left out.
+   - **Cost:** fitted separately, with a long memory, on how far the ratings missed each
+     score: about 0.75 points of margin per missing regular, on offense or defense.
+     The team ratings are fitted on scores adjusted for it, so they mean full strength.
+   - **Before a game:** the regulars ESPN's injury report lists out, doubtful or on a reserve
+     list, and those no longer on the roster. Questionable counts as playing.
+   - The breakdown shows it as its own step, and the game page names the missing starters.
+4. **Home field.** One league-wide term fitted with the ratings, switched off at neutral sites
    (international games, the Super Bowl).
-4. **Win chance.** `Phi(margin / sigma)`, with sigma (about 13 points) fitted on past games.
+5. **Win chance.** `Phi(margin / sigma)`, with sigma (about 13 points) fitted on past games.
 
-Not in the model yet: injuries to anyone but the quarterback, rest and short weeks, travel and
-weather. The 2025 season is held out to judge the model honestly (`scripts/backtest.py`).
+Not in the model yet: how good a missing player is (every regular counts the same), rest and
+short weeks, travel and weather. The 2025 season is held out to judge the model honestly (`scripts/backtest.py`).
 
 ## Locks: which forecast gets graded
 
@@ -98,13 +113,14 @@ early lock, and the Track record counts those openly.
 
 ```
 cron-job.org pinger (every 10 min, game hours) --> GitHub Actions: tick.yml (one idempotent job)
-  ESPN --> new results + box scores --> refit --> injury report --> forecasts --> locks --> site JSON
+  ESPN --> new results + box scores + game rosters --> refit --> injury report --> forecasts --> locks --> site JSON
   state (CSV/JSONL) committed to the `data` branch; main never gets bot commits
   Vite build + GitHub Pages deploy, only when the site data changed
 Browser: static site reads data/*.json; asks ESPN itself for live scores, live game stats and news
 ```
 
 - **State** lives on the orphan `data` branch as text files: `games.csv`, `box/{season}.csv`,
+  `lineups/{season}.csv` (who started), `actives/{season}.csv` (who dressed and who didn't),
   `predictions.jsonl` (append-only), `snapshots.jsonl`, `state.json` and past `standings/`.
   Commit times there prove when each forecast was made.
 - **Due check.** `scripts/due_check.py` uses only the standard library and decides in seconds
@@ -143,7 +159,10 @@ Model work:
 
 ```powershell
 uv run python scripts/backfill.py                  # history from 2015 (about 40 min; cached in cache/)
+uv run python scripts/backfill.py --lineups-only   # just the game rosters (about 6,500 requests)
 uv run python scripts/tune.py --write              # rating decay / season carry / ridge
+uv run python scripts/tune.py --qb --write         # quarterback layer on top of those
+uv run python scripts/tune.py --inj --write        # injury layer on top of both
 uv run python scripts/backtest.py --write-params   # sigma and the total offset, judged on 2025
 ```
 
@@ -196,14 +215,15 @@ earlier games (`reports/backtest.json` has the full output).
 
 | | Games | Winners | Brier | Log loss | Margin error | Total error |
 |---|---|---|---|---|---|---|
-| This model (ratings, quarterbacks, home field) | 285 | 65.4% | 0.2175 | 0.6252 | 10.06 | 10.64 |
-| Without the quarterback layer | 285 | 64.0% | 0.2225 | 0.6366 | 10.18 | 10.61 |
+| This model (ratings, quarterbacks, missing starters, home field) | 285 | 63.3% | 0.2126 | 0.6143 | 9.91 | 10.73 |
+| Without the injury layer | 285 | 65.4% | 0.2175 | 0.6252 | 10.06 | 10.64 |
+| Without quarterbacks or injuries | 285 | 64.0% | 0.2225 | 0.6366 | 10.18 | 10.61 |
 | Always pick home | 285 | 53.5% | 0.2482 | 0.6913 | | |
 | Team with the better record | 285 | 65.8% | | | | |
 | Betting market | 271 | 67.0% | 0.2101 | 0.6076 | 9.64 | 10.47 |
-| This model, same games as the market | 271 | 65.9% | 0.2163 | 0.6226 | 10.06 | 10.62 |
+| This model, same games as the market | 271 | 64.0% | 0.2111 | 0.6108 | 9.89 | 10.69 |
 
-- Clearly better than always picking home: log loss −0.066 (95% interval −0.107 to −0.027).
+- Clearly better than always picking home: log loss −0.077 (95% interval −0.118 to −0.037).
 - **Quarterbacks.** The layer lowers log loss in every season from 2015 to 2026: by 0.011 in
   2025 (0.043 on the 62 games where a team's quarterback changed) and 0.006 a season on
   2016 to 2024. The backtest gives the model each game's actual starter, which is normally
@@ -212,11 +232,18 @@ earlier games (`reports/backtest.json` has the full output).
   Re-tuning everything together fitted 2016 to 2024 better (slower decay, a heavier team
   ridge) but was no better than the old model on 2025 or 2026, so the staged version is used.
   That comparison looked at 2025, so the 2025 numbers are a little less untouched than before.
-- The better-record pick won about one more game of 285 in 2025, and more in 2024; so far in
+- **Missing starters.** The layer lowers log loss by 0.011 in 2025 and 0.001 so far in 2026,
+  and on 2016 to 2024 from 0.6286 to 0.6241 (better in every season but 2019). It picks more
+  winners over 2016 to 2026 (65.3% vs 64.6%, 21 more of 2,954 games), though six fewer in 2025.
+  Its settings were tuned on 2016 to 2024 with the team and quarterback settings fixed; one
+  coefficient per side beat one per position group. The backtest knows each game's inactive
+  list; a lock before kickoff has only the injury report, which usually agrees.
+- The better-record pick won about seven more games of 285 in 2025, and more in 2024; so far in
   2026 the model is ahead. Over all eleven seasons from 2016 the model picks more winners
-  (64.6% vs 61.5% of 2,954 games), mostly early in each season, when records say little.
-- The market is still better (log loss +0.015, interval −0.005 to +0.035; it was +0.026 before
-  quarterbacks): it also knows about other injuries, weather and late news.
+  (65.3% vs 61.5% of 2,954 games), mostly early in each season, when records say little.
+- The market is still better, but not by much (log loss +0.003, interval −0.015 to +0.022; it
+  was +0.026 before quarterbacks and +0.015 before injuries): it also knows how good each
+  missing player is, the weather and late news.
 - Capping blowouts helped only a little on the tuning seasons (log loss −0.0025) and would
   shrink the spreads shown, so it is not used.
 - Betting lines come from each game's ESPN summary, or for most of 2023 to 2025 from ESPN's
@@ -224,15 +251,18 @@ earlier games (`reports/backtest.json` has the full output).
 
 ## Data sources
 
-- **ESPN's public API** (no key) supplies scores, box scores, injury reports, rosters,
-  standings, FPI, the betting line and the news feed. Team logos come from ESPN's image server.
+- **ESPN's public API** (no key) supplies scores, box scores, game rosters (who started and
+  who dressed), injury reports, rosters, standings, FPI, the betting line and the news feed. Team logos come from ESPN's image server.
 - **Highlights and "More on Google"** are plain search links to YouTube and Google. Nothing is
   embedded, and the site sends them no data beyond the search itself.
 
 ## Honest limits
 
-- Besides the quarterback, the model knows only scores: a missing receiver, tackle or pass
-  rusher is not in the number. The injury report is shown next to the forecast for that reason.
+- Every missing regular counts the same, a Pro Bowl tackle or a third receiver: the model knows
+  how often a player starts, not how good he is. A star's absence is undercounted and a
+  part-timer's overcounted. The full injury report is shown next to the forecast for that reason.
+- Questionable players count as playing. Inactives are named 90 minutes before kickoff, and a
+  late scratch changes the forecast only if the injury report catches it before the lock.
 - The expected starter comes from ESPN's injury report. A late decision ("questionable",
   then out) changes the forecast only when the report does, and a quarterback who has never
   played gets only the shared "inexperienced" rating.

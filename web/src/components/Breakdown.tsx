@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import type { Forecast, Injury, Lock, QbLine, Step } from "../api";
+import type { Forecast, Injury, Lock, OutLine, PlayerLine, QbLine, Step } from "../api";
 import { sameWord, signed } from "../format";
 import { StatusPill, TeamMark } from "./bits";
 import { PlayerName } from "./LiveStats";
@@ -39,15 +39,74 @@ export function Breakdown({ steps, home, away, margin }: { steps: Step[]; home: 
   );
 }
 
-/** "back Dec 20"; the year too when it isn't the game's ("Oct 1, 2027"). */
+function playersOf(f: Forecast | Lock, side: "home" | "away"): PlayerLine[] {
+  return ("teams" in f ? f.teams?.[side]?.players : (f as Lock).players?.[side]) ?? [];
+}
+
 /** Each team's expected starting quarterback, from a forecast or a lock; null before the quarterback layer. */
 export function startersOf(f: Forecast | Lock): { home: QbLine | null; away: QbLine | null } | null {
-  const pick = (side: "home" | "away") =>
-    ("teams" in f ? f.teams?.[side]?.players : (f as Lock).players?.[side])?.find((p) => p.pos === "QB") ?? null;
+  const pick = (side: "home" | "away") => (playersOf(f, side).find((p) => p.role === "starter") as QbLine | undefined) ?? null;
   const home = pick("home"), away = pick("away");
   return home || away ? { home, away } : null;
 }
 
+/** Each team's regular starters ruled out (the injury layer); null when nobody is. */
+export function missingOf(f: Forecast | Lock): { home: OutLine[]; away: OutLine[] } | null {
+  const pick = (side: "home" | "away") => playersOf(f, side).filter((p): p is OutLine => p.role === "out");
+  const home = pick("home"), away = pick("away");
+  return home.length || away.length ? { home, away } : null;
+}
+
+const GROUP_LABELS: Record<string, string> = {
+  OL: "offensive line", REC: "receiver", RB: "running back", DL: "defensive line", LB: "linebacker", DB: "secondary",
+};
+
+/** "Starters out": the regulars the injury report rules out, and what each costs his team. */
+export function MissingStarters({ out, home, away }: { out: { home: OutLine[]; away: OutLine[] } | null; home: string; away: string }) {
+  if (!out) return null;
+  return (
+    <div className="starters">
+      <h3>Other starters out</h3>
+      <ul>
+        {([["away", away], ["home", home]] as const).map(([side, abbr]) => {
+          // regulars (about one start in three or more) by name; spot starters summed in one line
+          const named = out[side].filter((p) => p.rate >= 0.3);
+          const rest = out[side].filter((p) => p.rate < 0.3);
+          const restPts = rest.reduce((a, p) => a + p.value, 0);
+          return (
+          <li key={side}>
+            <TeamMark abbr={abbr} size={18} label="none" />{" "}
+            {out[side].length === 0 ? (
+              <span className="muted">None of the regulars</span>
+            ) : (
+              <ul className="out-list">
+                {named.map((p, i) => (
+                  <li key={p.id ?? i}>
+                    <PlayerName id={p.id} name={p.name ?? "Unknown"} />{" "}
+                    <span className="muted small">
+                      {GROUP_LABELS[p.pos] ?? p.pos}, started {Math.round(p.rate * 100)}% lately ·{" "}
+                      <span title="What his absence does to his team's predicted margin">{signed(p.value)} pts</span>
+                    </span>{" "}
+                    <StatusPill status={p.status === "Not on the roster" ? null : p.status} />
+                    {p.status === "Not on the roster" && <span className="muted small"> no longer on the roster</span>}
+                  </li>
+                ))}
+                {rest.length > 0 && (
+                  <li className="muted small">
+                    {named.length ? "Plus " : ""}{rest.length} occasional starter{rest.length === 1 ? "" : "s"} · {signed(restPts)} pts
+                  </li>
+                )}
+              </ul>
+            )}
+          </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** "back Dec 20"; the year too when it isn't the game's ("Oct 1, 2027"). */
 /** "Starting quarterbacks": who the forecast has under center, his rating, and who he replaces. */
 export function Starters({ qbs, home, away }: { qbs: { home: QbLine | null; away: QbLine | null } | null; home: string; away: string }) {
   if (!qbs) return null;

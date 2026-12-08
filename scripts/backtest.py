@@ -35,15 +35,19 @@ def main() -> None:
     tune = df[df["season"].isin(backtest.TUNE_SEASONS)]
     hold = df[df["season"] == backtest.HOLDOUT_SEASON]
     result = backtest.evaluate(hold, params, tune)
+    # The same model with layers taken off, to show what each adds.
+    ablations = {}
+    if params.rating.inj_layer:
+        ablations["model_without_injuries"] = {"inj_alpha": 0.0}
     if params.rating.qb_layer:
-        # The same model without the quarterback layer, to show what the layer adds.
-        plain = dataclasses.replace(params, rating=dataclasses.replace(params.rating, qb_ridge=0.0))
+        ablations["model_without_qbs"] = {"inj_alpha": 0.0, "qb_ridge": 0.0}
+    for name, change in ablations.items():
+        plain = dataclasses.replace(params, rating=dataclasses.replace(params.rating, **change))
         _, plain_records = replay(games, plain.rating)
         pdf = backtest.frame(plain_records, games)
-        without = backtest.evaluate(pdf[pdf["season"] == backtest.HOLDOUT_SEASON], plain,
-                                    pdf[pdf["season"].isin(backtest.TUNE_SEASONS)])["model"]
-        result = {"model": result["model"], "model_without_qbs": without,
-                  **{k: v for k, v in result.items() if k != "model"}}
+        ablations[name] = backtest.evaluate(pdf[pdf["season"] == backtest.HOLDOUT_SEASON], plain,
+                                            pdf[pdf["season"].isin(backtest.TUNE_SEASONS)])["model"]
+    result = {"model": result["model"], **ablations, **{k: v for k, v in result.items() if k != "model"}}
     current = df[df["season"] > backtest.HOLDOUT_SEASON]
     result_current = backtest.evaluate(current, params, tune) if len(current) > 50 else None
 
@@ -75,16 +79,23 @@ def main() -> None:
             "better_record_accuracy": result["better_record"]["accuracy"],
             "comparisons": result["comparisons"],
             "sigma": result["sigma"],
-            "caveat": ("The backtest gives the model each game's actual starting quarterback, which is normally known before kickoff; "
-                       "live forecasts guess it from the injury report until then. The quarterback settings were tuned on top of the "
-                       "team settings after a version tuned together with them did no better on this season, so for them this season "
-                       "is a little less untouched. The market line is the one ESPN shows for each game, close to kickoff."
-                       if params.rating.qb_layer else
-                       "The market line is the one ESPN shows for each game (close to kickoff), so it already knows the starting quarterbacks."),
+            "caveat": _caveat(params),
         }
         (config.CONFIG_DIR / "backtest_summary.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
         print("wrote config/params.json and config/backtest_summary.json")
     print(f"done in {time.time() - started:.0f}s")
+
+
+def _caveat(params: ModelParams) -> str:
+    if not params.rating.qb_layer:
+        return "The market line is the one ESPN shows for each game (close to kickoff), so it already knows the starting quarterbacks."
+    known = ("each game's actual starting quarterback and inactive list, both normally known before kickoff; live forecasts "
+             "take them from the injury report until then" if params.rating.inj_layer else
+             "each game's actual starting quarterback, which is normally known before kickoff; live forecasts guess it from "
+             "the injury report until then")
+    return (f"The backtest gives the model {known}. The quarterback settings were tuned on top of the team settings after a "
+            "version tuned together with them did no better on this season, so for them this season is a little less untouched. "
+            "The market line is the one ESPN shows for each game, close to kickoff.")
 
 
 def _print(report: dict) -> None:

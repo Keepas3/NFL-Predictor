@@ -57,6 +57,23 @@ export interface Step {
 }
 
 /** The quarterback a forecast expects to start (the quarterback layer). */
+/** A regular starter the injury report (or the roster) rules out (the injury layer). */
+export interface OutLine {
+  id: string | null;
+  name: string | null;
+  /** position group: OL, REC (receivers and tight ends), RB, DL, LB, DB */
+  pos: string;
+  role: "out";
+  /** "Out", "Injured Reserve"... or "Not on the roster" */
+  status: string | null;
+  /** how regularly he has started for the team lately, 0 to 1 */
+  rate: number;
+  /** what his absence does to his team's predicted margin, in points */
+  value: number;
+}
+
+export type PlayerLine = QbLine | OutLine;
+
 export interface QbLine {
   id: string | null;
   name: string | null;
@@ -83,7 +100,7 @@ export interface TeamForecast {
   net: number;
   record: string;
   /** the expected starting quarterback (empty with the quarterback layer off) */
-  players?: QbLine[];
+  players?: PlayerLine[];
 }
 
 export interface Forecast extends ForecastNumbers {
@@ -112,8 +129,8 @@ export interface Lock extends ForecastNumbers {
   steps: Step[];
   benchmarks: Benchmarks;
   model_version: string;
-  /** the expected starting quarterbacks when it locked */
-  players?: { home: QbLine[]; away: QbLine[] };
+  /** the expected starting quarterbacks and the starters ruled out when it locked */
+  players?: { home: PlayerLine[]; away: PlayerLine[] };
 }
 
 export interface Injury {
@@ -334,6 +351,16 @@ export interface Meta {
     new_qb: number;
     /** each team's quarterback of its last game, best rating first */
     starters: { team: string; id: string; name: string | null; value: number; new: boolean }[];
+  } | null;
+  /** the injury layer; null when it's off */
+  injuries?: {
+    /** how much a start rate moves toward each game's start (or absence) */
+    alpha: number;
+    /** one coefficient for the offense and one for the defense, not one per position group */
+    pooled: boolean;
+    /** points per fully missing starter, by group: for offensive groups on the team's own score
+     * (negative = scores less), for defensive groups on the opponent's (positive = allows more) */
+    coefs: Record<string, number>;
   } | null;
   lock_windows: { early_hours: number; final_start_min: number; final_end_min: number };
   ratings_as_of: string | null;

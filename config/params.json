@@ -4,9 +4,13 @@
   "xi": 0.005,
   "season_carry": 1.0,
   "ridge": 4.0,
-  "sigma": 12.9,
-  "total_offset": -0.3,
+  "sigma": 13.0,
+  "total_offset": -0.18,
   "qb_ridge": 6.0,
-  "qb_new_drops": 600.0
+  "qb_new_drops": 600.0,
+  "inj_alpha": 0.15,
+  "inj_ridge": 20.0,
+  "inj_xi": 0.0005,
+  "inj_pooled": true
  }
 }

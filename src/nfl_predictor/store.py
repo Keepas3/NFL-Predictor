@@ -2,6 +2,9 @@
 
 - games.csv: one row per game (scheduled, live or final) with team box totals once final.
 - box/{season}.csv: one row per player per finished game (everyone in a box-score group).
+- lineups/{season}.csv: each team's starters in each finished game (ESPN's game rosters).
+- actives/{season}.csv: who dressed for each team in each finished game, and who was listed but
+  didn't (the inactive and reserve lists), one row per team-game (ids space-separated).
 - snapshots.jsonl: what we saw before each lock (injury statuses, ESPN FPI, market line).
 - predictions.jsonl: locked forecasts. Append-only: a line is never rewritten.
 - state.json: what the next tick needs to decide quickly whether anything is due.
@@ -29,6 +32,8 @@ GAME_COLUMNS = [
     "mkt_spread", "mkt_total", "mkt_ml_home", "mkt_ml_away",
 ]
 BOX_COLUMNS = ["game_id", "date", "team_id", "athlete_id", "name", "pos", *PLAYER_STATS]
+LINEUP_COLUMNS = ["game_id", "date", "team_id", "athlete_id", "name", "pos"]
+ACTIVE_COLUMNS = ["game_id", "date", "team_id", "active_ids", "inactive_ids"]
 _ID_COLUMNS = {"game_id": str, "home_id": str, "away_id": str, "team_id": str, "athlete_id": str}
 
 
@@ -141,6 +146,72 @@ def append_box(season: int, rows: list[dict]) -> None:
     frames = [f for f in (existing, new) if len(f)]
     combined = pd.concat(frames, ignore_index=True)
     combined = combined.sort_values(["date", "game_id", "team_id", "athlete_id"], kind="stable")
+    _write_csv(combined, path)
+
+
+# --- starting lineups -------------------------------------------------------------------
+
+
+def lineup_path(season: int) -> Path:
+    return state_dir() / "lineups" / f"{season}.csv"
+
+
+def load_lineups(seasons: Iterable[int] | None = None) -> pd.DataFrame:
+    folder = state_dir() / "lineups"
+    if seasons is None:
+        paths = sorted(folder.glob("*.csv")) if folder.exists() else []
+    else:
+        paths = [lineup_path(s) for s in seasons]
+    frames = [_read_csv(p, LINEUP_COLUMNS) for p in paths if p.exists()]
+    frames = [f for f in frames if len(f)]
+    if not frames:
+        return pd.DataFrame(columns=LINEUP_COLUMNS)
+    return pd.concat(frames, ignore_index=True)
+
+
+def append_lineups(season: int, rows: list[dict]) -> None:
+    if not rows:
+        return
+    path = lineup_path(season)
+    existing = _read_csv(path, LINEUP_COLUMNS)
+    keys = {(r["game_id"], r["team_id"]) for r in rows}
+    if len(existing):
+        existing = existing[[k not in keys for k in zip(existing["game_id"], existing["team_id"])]]
+    new = pd.DataFrame(rows)[LINEUP_COLUMNS]
+    frames = [f for f in (existing, new) if len(f)]
+    combined = pd.concat(frames, ignore_index=True)
+    combined = combined.sort_values(["date", "game_id", "team_id", "pos", "athlete_id"], kind="stable")
+    _write_csv(combined, path)
+
+
+def actives_path(season: int) -> Path:
+    return state_dir() / "actives" / f"{season}.csv"
+
+
+def load_actives(seasons: Iterable[int] | None = None) -> pd.DataFrame:
+    folder = state_dir() / "actives"
+    if seasons is None:
+        paths = sorted(folder.glob("*.csv")) if folder.exists() else []
+    else:
+        paths = [actives_path(s) for s in seasons]
+    frames = [_read_csv(p, ACTIVE_COLUMNS) for p in paths if p.exists()]
+    frames = [f for f in frames if len(f)]
+    if not frames:
+        return pd.DataFrame(columns=ACTIVE_COLUMNS)
+    return pd.concat(frames, ignore_index=True)
+
+
+def append_actives(season: int, rows: list[dict]) -> None:
+    if not rows:
+        return
+    path = actives_path(season)
+    existing = _read_csv(path, ACTIVE_COLUMNS)
+    keys = {(r["game_id"], r["team_id"]) for r in rows}
+    if len(existing):
+        existing = existing[[k not in keys for k in zip(existing["game_id"], existing["team_id"])]]
+    new = pd.DataFrame(rows)[ACTIVE_COLUMNS]
+    frames = [f for f in (existing, new) if len(f)]
+    combined = pd.concat(frames, ignore_index=True).sort_values(["date", "game_id", "team_id"], kind="stable")
     _write_csv(combined, path)
 
 

@@ -139,3 +139,13 @@ def qb_params_grid(team: RatingParams) -> list[RatingParams]:
     return [dataclasses.replace(team, qb_ridge=qb_ridge, qb_new_drops=new_drops)
             for qb_ridge in (2.0, 4.0, 6.0, 8.0, 12.0)
             for new_drops in (400.0, 600.0, 800.0, 1000.0)]
+
+
+def inj_params_grid(fixed: RatingParams) -> list[RatingParams]:
+    """Grid for the injury layer on top of the team and quarterback settings (staged, as above):
+    how fast a start rate follows a player's starts, one coefficient per position group or per
+    side, and how fast the injury fit forgets."""
+    return [dataclasses.replace(fixed, inj_alpha=alpha, inj_pooled=pooled, inj_xi=xi, inj_ridge=20.0)
+            for alpha in (0.1, 0.15, 0.2, 0.3)
+            for pooled in (False, True)
+            for xi in (0.0, 0.0005, 0.002)]

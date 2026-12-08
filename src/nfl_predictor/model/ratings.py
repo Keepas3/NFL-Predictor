@@ -2,11 +2,15 @@
 (when the quarterback layer is on) a rating for every quarterback.
 
 For each game, two observations:
-    home_pts = mu + h/2 + o[home] + q[home QBs] - d[away]
-    away_pts = mu - h/2 + o[away] + q[away QBs] - d[home]
+    home_pts - m[home] = mu + h/2 + o[home] + q[home QBs] - d[away]
+    away_pts - m[away] = mu - h/2 + o[away] + q[away QBs] - d[home]
 (h is 0 at a neutral site, so h is the home-field edge in points of margin; q[...] is the
 team's quarterbacks' ratings weighted by their share of its dropbacks, plus `new` times the
-share thrown by quarterbacks with fewer than `qb_new_drops` career dropbacks before the game.)
+share thrown by quarterbacks with fewer than `qb_new_drops` career dropbacks before the game.
+m[...] is the injury layer, fitted separately with a longer memory (lineups.InjuryFit): what the
+side's missing offensive starters and the opponent's missing defensive starters were worth. So
+the ratings are each team at full strength, and mu is the level of a team missing nobody;
+`league_pts` adds back what the league's average missing value costs.)
 
 The fit is weighted ridge least squares: every game's weight decays by exp(-xi * days),
 and when a new season starts all old weight is multiplied by `season_carry` once.
@@ -30,6 +34,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from nfl_predictor.model.lineups import DEFENSE_GROUPS, OFFENSE_GROUPS
+
 
 @dataclass(frozen=True)
 class RatingParams:
@@ -40,10 +46,18 @@ class RatingParams:
     total_offset: float = 0.0  # added to predicted totals
     qb_ridge: float = 0.0  # quarterback penalty; 0 turns the quarterback layer off
     qb_new_drops: float = 0.0  # below this many career dropbacks a quarterback is "new" (0: no such term)
+    inj_alpha: float = 0.0  # start-rate update per team game (lineups.py); 0 turns the injury layer off
+    inj_ridge: float = 20.0  # penalty on the injury coefficients, in fully weighted team-games
+    inj_xi: float = 0.0005  # per day: the injury fit's decay (half-life ~3.8 years)
+    inj_pooled: bool = False  # one coefficient for each side instead of one per position group
 
     @property
     def qb_layer(self) -> bool:
         return self.qb_ridge > 0
+
+    @property
+    def inj_layer(self) -> bool:
+        return self.inj_alpha > 0
 
 
 def norm_cdf(x: float) -> float:
@@ -73,6 +87,16 @@ class Ratings:
     new_qb: float = 0.0  # the fitted effect of an inexperienced quarterback, points per game
     qb_new_drops: float = 0.0
     qb_drops: dict[str, float] = field(default_factory=dict)  # career dropbacks so far
+    inj: dict[str, float] = field(default_factory=dict)  # injury layer: points per unit missing, by group
+    inj_mean: dict[str, float] = field(default_factory=dict)  # league average missing, by group
+
+    @property
+    def league_pts(self) -> float:
+        """Points per team per game in an average game. Not mu itself: with quarterback ratings and
+        the injury layer, mu is the level of a team with an average-rated (0) quarterback missing nobody."""
+        offense = sum(t.off for t in self.teams.values()) / len(self.teams) if self.teams else 0.0
+        defense = sum(t.deff for t in self.teams.values()) / len(self.teams) if self.teams else 0.0
+        return self.mu + offense - defense + self.missing_effect(self.inj_mean, self.inj_mean)
 
     def team(self, team_id: str) -> TeamRating:
         return self.teams.get(team_id) or TeamRating(0.0, 0.0)
@@ -91,12 +115,26 @@ class Ratings:
             return t.off
         return t.off_base + self.qb_value(qb)
 
+    def missing_effect(self, attack: dict[str, float] | None, defense: dict[str, float] | None) -> float:
+        """Points the injury layer adds to one side's score: its offense's missing starters
+        (`attack`) and the opposing defense's (`defense`); None counts as the league average."""
+        if not self.inj:
+            return 0.0
+        total = 0.0
+        for groups, values in ((OFFENSE_GROUPS, attack), (DEFENSE_GROUPS, defense)):
+            values = values if values is not None else self.inj_mean
+            total += sum(self.inj.get(g, 0.0) * values.get(g, 0.0) for g in groups)
+        return total
+
     def predict(self, home_id: str, away_id: str, neutral: bool = False,
-                home_qb: str | None = None, away_qb: str | None = None) -> dict:
+                home_qb: str | None = None, away_qb: str | None = None,
+                home_missing: dict[str, float] | None = None, away_missing: dict[str, float] | None = None) -> dict:
+        """`home_missing`/`away_missing`: each team's missing starters by group (lineups.py);
+        None counts as the league average."""
         h = 0.0 if neutral else self.home
         th, ta = self.team(home_id), self.team(away_id)
-        pts_h = self.mu + h / 2 + self.offense(home_id, home_qb) - ta.deff
-        pts_a = self.mu - h / 2 + self.offense(away_id, away_qb) - th.deff
+        pts_h = self.mu + h / 2 + self.offense(home_id, home_qb) - ta.deff + self.missing_effect(home_missing, away_missing)
+        pts_a = self.mu - h / 2 + self.offense(away_id, away_qb) - th.deff + self.missing_effect(away_missing, home_missing)
         return {
             "home_pts": pts_h,
             "away_pts": pts_a,
@@ -174,8 +212,10 @@ class RatingState:
 
     def add_game(self, home_id: str, away_id: str, home_pts: float, away_pts: float, neutral: bool,
                  weight: float = 1.0, home_qbs: dict[str, float] | None = None,
-                 away_qbs: dict[str, float] | None = None) -> None:
-        """`home_qbs`/`away_qbs`: each quarterback's dropbacks in the game (quarterbacks.QbData.drops)."""
+                 away_qbs: dict[str, float] | None = None, home_adjust: float = 0.0, away_adjust: float = 0.0) -> None:
+        """`home_qbs`/`away_qbs`: each quarterback's dropbacks in the game (quarterbacks.QbData.drops).
+        `home_adjust`/`away_adjust`: what the injury layer says missing starters did to each score;
+        taken off before the fit, so the ratings are the teams at full strength."""
         if home_id not in self.index or away_id not in self.index:
             return
         n = self.n
@@ -183,10 +223,10 @@ class RatingState:
         h = 0.0 if neutral else 0.5
         hq_idx, hq_val = self._qb_terms(home_id, home_qbs)
         aq_idx, aq_val = self._qb_terms(away_id, away_qbs)
-        # rows: [mu, h, o..., d..., q...]
+        # rows: [mu, h, o..., d..., q..., new]
         for idx, vals, y in (
-            ((0, 1, 2 + hi, 2 + n + ai, *hq_idx), (1.0, h, 1.0, -1.0, *hq_val), home_pts),
-            ((0, 1, 2 + ai, 2 + n + hi, *aq_idx), (1.0, -h, 1.0, -1.0, *aq_val), away_pts),
+            ((0, 1, 2 + hi, 2 + n + ai, *hq_idx), (1.0, h, 1.0, -1.0, *hq_val), home_pts - home_adjust),
+            ((0, 1, 2 + ai, 2 + n + hi, *aq_idx), (1.0, -h, 1.0, -1.0, *aq_val), away_pts - away_adjust),
         ):
             idx_a = np.array(idx)
             v = np.array(vals)

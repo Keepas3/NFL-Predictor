@@ -3,7 +3,7 @@
     uv run python -m nfl_predictor.tick
 
 1. Every week's scoreboard of the current season (cached; only this week is re-asked
-   often); box scores for newly finished games.
+   often); box scores (and starting lineups) for newly finished games.
 2. Replay all finished games through the model (a second or two).
 3. Forecasts for every game in the coming LOOKAHEAD_DAYS; injury report and rosters.
 4. Lock what is due (early: within 24 h; final: 75 to 5 minutes before kickoff).
@@ -49,7 +49,8 @@ def run(now: dt.datetime | None = None) -> bool:
     games = sync.sync_weeks(games, current_season, weeks, today)
     filled = sync.fetch_missing_boxes(games, since=today - dt.timedelta(days=BOX_RETRY_DAYS))
     store.save_games(games)
-    log.info("scoreboards synced, %d new box scores", filled)
+    lined = sync.fetch_missing_lineups(games, since=today - dt.timedelta(days=BOX_RETRY_DAYS)) if params.rating.inj_layer else 0
+    log.info("scoreboards synced, %d new box scores, %d new lineups", filled, lined)
 
     seasons = sorted({int(s) for s in games["season"].dropna()})
     history: dict[str, dict[str, float]] = {}

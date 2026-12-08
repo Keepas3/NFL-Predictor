@@ -9,6 +9,11 @@ Undocumented and keyless. Checked 2026-12-07:
   `predictor` and DraftKings lines in `pickcenter`.
 - /injuries: league-wide injury list. /teams/{id}/roster: current roster, grouped
   into offense, defense, special teams, injured reserve, practice squad.
+- core .../competitors/{team}/roster: one team's roster for one game, with `starter` and
+  `didNotPlay` flags (from 2015 on) and the position only as a link (.../positions/46).
+  Players who dressed have `valid: true` and a `statistics` link; the inactive list and
+  reserve lists (injured reserve, PUP...) have neither.
+  A past game's summary is no use for injuries: it carries today's injury list.
 - apis/v2/.../standings?level=3: standings by division.
 - Responses carry `Access-Control-Allow-Origin: *`, which is why the website can
   poll live scores straight from the browser.
@@ -129,6 +134,37 @@ def odds(event_id: str, ttl_seconds: float | None = FOREVER) -> dict:
     empty `pickcenter` (most of 2023-2025); this feed still has the closing line."""
     url = f"{CORE_URL}/events/{event_id}/competitions/{event_id}/odds"
     return get(url, {}, ttl_seconds, _slim_odds, "odds1")
+
+
+def game_roster(event_id: str, team_id: str, ttl_seconds: float | None = FOREVER) -> dict:
+    """One team's roster for one finished game: who started and who did not play."""
+    url = f"{CORE_URL}/events/{event_id}/competitions/{event_id}/competitors/{team_id}/roster"
+    return get(url, {}, ttl_seconds, _slim_game_roster, "gr2")
+
+
+_POSITION_ID = re.compile(r"/positions/(\d+)")
+
+
+def _slim_game_roster(data: dict) -> dict:
+    entries = []
+    for e in data.get("entries") or []:
+        match = _POSITION_ID.search((e.get("position") or {}).get("$ref") or "")
+        entries.append({
+            "id": str(e.get("playerId")) if e.get("playerId") is not None else None,
+            "name": e.get("displayName"),
+            "pos_id": match.group(1) if match else None,
+            "starter": bool(e.get("starter")),
+            "dnp": bool(e.get("didNotPlay")),
+            "active": bool(e.get("valid")) or "statistics" in e,  # dressed for the game
+        })
+    return {"entries": entries}
+
+
+def position(position_id: str) -> dict:
+    """ESPN's position record (abbreviation, name); a couple of dozen exist and never change."""
+    def slim(d: dict) -> dict:
+        return {"id": d.get("id"), "abbreviation": d.get("abbreviation"), "name": d.get("name")}
+    return get(f"{CORE_URL}/positions/{position_id}", {}, FOREVER, slim, "pos1")
 
 
 def _slim_odds(data: dict) -> dict:

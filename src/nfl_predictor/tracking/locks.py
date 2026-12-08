@@ -99,7 +99,7 @@ def lock(due: list[tuple[str, str]], forecasts: dict[str, dict], now: dt.datetim
                 "margin": f["margin"],
                 "total": f["total"],
                 "steps": f["steps"],
-                "players": {side: f["teams"][side]["players"][:6] for side in ("home", "away")},
+                "players": {side: f["teams"][side]["players"][:16] for side in ("home", "away")},
                 "benchmarks": pregame,
                 "model_version": f["model_version"],
             }

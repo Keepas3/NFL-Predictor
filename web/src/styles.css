@@ -612,6 +612,8 @@ td.strong { font-weight: 600; }
 .starters ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 1.2rem; }
 .starters li { line-height: 1.4; }
 .starter-change { margin-top: 0.1rem; }
+.starters .out-list { display: block; margin: 0.15rem 0 0 0.2rem; }
+.starters .out-list li { line-height: 1.35; margin-bottom: 0.15rem; }
 @media (max-width: 640px) { .starters ul { grid-template-columns: 1fr; } }
 .qb-table { margin: 0.6rem 0 1rem; }
 .qb-table summary { cursor: pointer; color: var(--text-secondary); }

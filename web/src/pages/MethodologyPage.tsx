@@ -3,9 +3,19 @@ import { TeamMark } from "../components/bits";
 import { PlayerName } from "../components/players";
 import { num, pct, signed } from "../format";
 
+const INJ_ROWS: [string, string, "off" | "def"][] = [
+  ["OL", "Offensive line", "off"], ["REC", "Wide receivers and tight ends", "off"], ["RB", "Running backs", "off"],
+  ["DL", "Defensive line", "def"], ["LB", "Linebackers", "def"], ["DB", "Cornerbacks and safeties", "def"],
+];
+
+const INJ_POOLED_ROWS: [string, string, "off" | "def"][] = [
+  ["OL", "On offense (line, receivers, backs)", "off"], ["DL", "On defense", "def"],
+];
+
 const VARIANT_NAMES: Record<string, string> = {
   model: "This model",
-  model_without_qbs: "This model without quarterbacks",
+  model_without_injuries: "Without the injury layer",
+  model_without_qbs: "Without quarterbacks or injuries",
   always_home: "Always pick the home team",
   market: "Betting market (line near kickoff)",
   model_on_market_games: "This model, same games as the market",
@@ -16,6 +26,7 @@ export function MethodologyPage() {
   const bt = meta.data?.backtest;
   const lw = meta.data?.lock_windows;
   const qb = meta.data?.quarterbacks ?? null;
+  const inj = meta.data?.injuries ?? null;
   let n = 1;
   return (
     <section className="prose">
@@ -88,6 +99,51 @@ export function MethodologyPage() {
         </>
       )}
 
+      {inj && (
+        <>
+          <h2>{n++}. Other injuries: missing starters</h2>
+          <p>
+            ESPN lists who started every game. For each team the model keeps a start rate for every player: after each game it moves{" "}
+            {pct(inj.alpha)} of the way toward 1 if he started and toward 0 if he didn't, so a regular sits near 1 and a part-timer lower.
+            A regular missed a game if he didn't dress: on the inactive list teams name 90 minutes before kickoff, on a reserve list such as
+            injured reserve, or gone from the team. Not starting alone doesn't count, since which receivers, backs and defensive backs start
+            depends on the first play's formation. A team's missing value is the total start rate of the regulars who sat out; a player who
+            is gone for good fades out as his start rate falls game by game.
+          </p>
+          <p>
+            What a missing starter costs is fitted on how far the ratings missed each score, over every season since 2015
+            {inj.pooled ? ": one number for the offense and one for the defense" : ", for each position group"}. One season says little about
+            it, so unlike the team ratings this fit keeps a long memory. The team ratings are fitted with the scores adjusted for it, so they
+            describe each team at full strength.
+          </p>
+          <div className="section scroll-x">
+            <table className="table compact" style={{ maxWidth: "30rem" }}>
+              <thead>
+                <tr><th>A regular starter missing</th><th className="num">Points of his team's margin</th></tr>
+              </thead>
+              <tbody>
+                {(inj.pooled ? INJ_POOLED_ROWS : INJ_ROWS).filter(([g]) => g in inj.coefs).map(([g, label, side]) => (
+                  <tr key={g}>
+                    <td>{label}</td>
+                    <td className="num">{signed(side === "off" ? inj.coefs[g] : -inj.coefs[g])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted small">
+            An offensive starter's absence lowers his team's score; a defensive starter's raises the opponent's. A part-time starter counts
+            in proportion to his start rate.
+          </p>
+          <p>
+            Before a game, regulars the injury report lists Out, Doubtful, on injured reserve or suspended, and regulars no longer on the
+            roster, count as missing; Questionable players count as playing. The game page lists them and what each costs. In the backtest
+            the model is given each game's inactive list, which a forecast locked before kickoff often has too; earlier in the week the
+            injury report gets it right most of the time but not always.
+          </p>
+        </>
+      )}
+
       <h2>{n++}. Home field</h2>
       <p>
         One league-wide number, fitted with the ratings: about {meta.data ? num(meta.data.home_field) : "–"} points of margin at the moment. It is
@@ -104,7 +160,12 @@ export function MethodologyPage() {
 
       <h2>What isn't in the model yet</h2>
       <ul>
-        {qb ? (
+        {inj ? (
+          <li>
+            <b>Star power.</b> {inj.pooled ? "On each side of the ball" : "Within a position group"} every regular counts the same: a missing
+            All-Pro tackle costs what a missing average one does, and a Questionable player counts as playing. The market tells these apart, so it still knows more when a star is out.
+          </li>
+        ) : qb ? (
           <li>
             <b>Other injuries.</b> Only the quarterback is in the number. A missing star receiver, left tackle or pass rusher is not, so the market
             knows more than this site when one is out. The injury report is saved at every lock so such a layer could be fitted on real data.
