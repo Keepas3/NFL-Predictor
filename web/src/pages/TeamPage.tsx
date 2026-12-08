@@ -5,6 +5,7 @@ import { NotFound, useTeam } from "../api";
 import { TeamInjuries } from "../components/Breakdown";
 import { GameCard } from "../components/GameCard";
 import { RosterTable } from "../components/RosterTable";
+import { TeamPlayerStats } from "../components/TeamPlayerStats";
 import { Failed, Loading, TeamLogo, WinLoss } from "../components/bits";
 import { etDate, niceTicks, shortDate, signed } from "../format";
 
@@ -94,6 +95,8 @@ export function TeamPage() {
           <div className="grid">{played.map((g) => <GameCard key={g.id} g={g} dated />)}</div>
         </>
       )}
+
+      <TeamPlayerStats abbr={t.team.abbr} />
 
       <div className="section">
         <h2>Roster</h2>

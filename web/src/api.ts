@@ -377,3 +377,94 @@ export interface PastGame {
 export const useSeasons = () => useData<{ current: number; seasons: SeasonInfo[] }>("seasons/index.json");
 export const usePastGames = (season: number | null) => useData<{ season: number; games: PastGame[] }>(season ? `seasons/${season}/games.json` : null);
 export const usePastStandings = (season: number | null) => useData<Standings>(season ? `seasons/${season}/standings.json` : null);
+
+// --- players (export/players.py) ---------------------------------------------------------
+
+/** A player's numbers over a season (or one game, in a log line); a stat that is zero is left out. */
+export interface Totals {
+  gp?: number;
+  pass_cmp?: number; pass_att?: number; pass_yds?: number; pass_td?: number; pass_int?: number; sacked?: number; sack_yds?: number;
+  rush_att?: number; rush_yds?: number; rush_td?: number; rush_long?: number;
+  rec?: number; targets?: number; rec_yds?: number; rec_td?: number; rec_long?: number;
+  fumbles?: number; fumbles_lost?: number;
+  tackles?: number; solo?: number; sacks?: number; tfl?: number; pd?: number; qb_hits?: number; def_td?: number;
+  ints?: number; int_yds?: number;
+  fgm?: number; fga?: number; fg_long?: number; xpm?: number; xpa?: number; kick_pts?: number;
+  punts?: number; punt_yds?: number;
+  /** one game only: ESPN's passer rating and QBR */
+  rating?: number; qbr?: number;
+}
+
+export interface PlayerRow extends Totals {
+  id: string;
+  name: string | null;
+  /** current team (this season), else the last team he played for that season */
+  team: string | null;
+  /** every team he played for that season, in order, when more than one */
+  teams?: string[];
+  pos: string | null;
+  gp: number;
+  /** today's injury report (this season's list only) */
+  status?: string;
+}
+
+export interface PlayersFile {
+  season: number;
+  season_label: string;
+  /** regular-season games each team has finished: the base of the rate-stat minimums */
+  team_games: Record<string, number>;
+  players: PlayerRow[];
+  post: PlayerRow[];
+  /** this season's file only: every player with a page */
+  page_ids?: string[];
+}
+
+export interface SeasonLine extends Totals {
+  season: number;
+  label: string;
+  teams: string[];
+  gp: number;
+}
+
+export interface LogLine extends Totals {
+  /** game id */
+  id: string;
+  date: string;
+  /** 2 regular season, 3 postseason */
+  type: number;
+  /** "Week 14", "Wild Card" */
+  week: string | null;
+  team: string;
+  opp: string;
+  home: boolean;
+  result: "W" | "L" | "T" | null;
+  score: string | null;
+}
+
+export interface PlayerFile {
+  id: string;
+  name: string;
+  pos: string | null;
+  team: string | null;
+  on_roster: boolean;
+  jersey: string | null;
+  age: number | null;
+  height: string | null;
+  weight: string | null;
+  experience: number | null;
+  college: string | null;
+  headshot: boolean;
+  injury: { status: string | null; injury: string | null; return_date: string | null; comment: string | null } | null;
+  season: number;
+  season_label: string;
+  seasons: SeasonLine[];
+  post: SeasonLine[];
+  /** this season's games, newest first */
+  log: LogLine[];
+  /** earlier seasons' games, newest season first */
+  past_logs: { season: number; label: string; games: LogLine[] }[];
+}
+
+export const usePlayers = () => useData<PlayersFile>("players.json");
+export const usePastPlayers = (season: number | null) => useData<PlayersFile>(season ? `seasons/${season}/players.json` : null);
+export const usePlayer = (id: string) => useData<PlayerFile>(`players/${id}.json`);

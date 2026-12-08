@@ -26,10 +26,18 @@ stats and news load straight from ESPN in the visitor's browser, so there is no 
     rushing, receiving, defense, kicking and more).
   - **Links out:** a Google search for the game, and YouTube highlights once it's over.
 - **Team pages.** Record and ratings, the rating through the season, the schedule, the injury
-  report, results, and the roster grouped into offense, defense, special teams, injured reserve
-  and practice squad (every column sorts).
+  report, results, the team's player stats by category, and the roster grouped into offense,
+  defense, special teams, injured reserve and practice squad (every column sorts).
 - **Ratings.** Every team's net, offense and defense rating and record. Every column sorts,
   with an AFC/NFC filter.
+- **Players.** Season totals for passing, rushing, receiving, defense, kicking and punting, for
+  this season or any back to 2015, regular season or postseason. Filter by team, conference or
+  name; every column sorts. Rates (completion %, yards per carry, passer rating...) rank only
+  players with enough volume: 14 passes, 6.25 carries or 1.875 catches a team game, the NFL's
+  own minimums (one field goal try or 2.5 punts for kickers and punters).
+- **Player pages.** For everyone who has played this season or is on a roster: bio and injury
+  status, this season's headline numbers, the game log of any season back to 2015, and
+  season-by-season totals. Names in rosters and box scores open them.
 - **Track record.** How the locked forecasts have done (accuracy, Brier score, log loss,
   calibration), next to ESPN FPI and the betting market on the same games. Ties count as half.
 - **How it works.** The method in plain words, with the backtest results.

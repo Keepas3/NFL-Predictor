@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { RosterRow } from "../api";
 import { sameWord } from "../format";
 import { ColTip, StatusPill } from "./bits";
-import { PlayerName } from "./LiveStats";
+import { PlayerName, positionName } from "./players";
 
 type SortKey = "jersey" | "name" | "pos" | "age" | "height" | "weight" | "experience" | "college" | "status";
 
@@ -18,13 +18,6 @@ const UNITS: { key: string; title: string }[] = [
 /** Positions in the order a depth chart reads. */
 const POS_ORDER = ["QB", "RB", "FB", "WR", "TE", "OT", "T", "G", "OG", "C", "OL", "DE", "DT", "NT", "DL", "LB", "ILB", "OLB", "MLB", "CB", "S", "FS", "SS", "DB", "K", "PK", "P", "LS"];
 
-const POSITIONS: Record<string, string> = {
-  QB: "Quarterback", RB: "Running back", FB: "Fullback", WR: "Wide receiver", TE: "Tight end", OT: "Offensive tackle", T: "Tackle",
-  G: "Guard", OG: "Guard", C: "Center", OL: "Offensive lineman", DE: "Defensive end", DT: "Defensive tackle", NT: "Nose tackle",
-  DL: "Defensive lineman", LB: "Linebacker", ILB: "Inside linebacker", OLB: "Outside linebacker", MLB: "Middle linebacker",
-  CB: "Cornerback", S: "Safety", FS: "Free safety", SS: "Strong safety", DB: "Defensive back", K: "Kicker", PK: "Kicker", P: "Punter",
-  LS: "Long snapper",
-};
 
 /** Order of the injury report's words, most serious first; not on the report comes last. */
 const STATUS_ORDER = ["Out", "Injured Reserve", "Physically Unable to Perform", "Suspension", "Doubtful", "Questionable", "Day-To-Day", "Probable"];
@@ -97,7 +90,7 @@ export function RosterTable({ roster }: { roster: RosterRow[] }) {
               <thead>
                 <tr>
                   {head("jersey", "#", "Jersey number.", "num sticky-1")}
-                  {head("name", "Player", "Sort by name. Names open the player's ESPN page.", "sticky-2")}
+                  {head("name", "Player", "Sort by name. A name opens his page: stats, game log, every season.", "sticky-2")}
                   {head("pos", "Pos", "Position. Sorted by position, the list reads like a depth chart: quarterbacks first on offense, linemen first on defense.")}
                   {head("age", "Age", "Age in years.", "num")}
                   {head("height", "Ht", "Height.", "num wide-only")}
@@ -112,7 +105,7 @@ export function RosterTable({ roster }: { roster: RosterRow[] }) {
                   <tr key={p.id}>
                     <td className="num muted sticky-1">{p.jersey ?? ""}</td>
                     <td className="sticky-2 nowrap"><PlayerName id={p.id} name={p.name} /></td>
-                    <td title={POSITIONS[p.pos ?? ""] ?? undefined}>{p.pos ?? ""}</td>
+                    <td title={positionName(p.pos) ?? undefined}>{p.pos ?? ""}</td>
                     <td className="num">{p.age ?? ""}</td>
                     <td className="num wide-only nowrap">{p.height ?? ""}</td>
                     <td className="num wide-only nowrap">{p.weight?.replace(" lbs", "") ?? ""}</td>

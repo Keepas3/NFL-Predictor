@@ -21,6 +21,8 @@ const router = createHashRouter([
       // Chart pages load on demand (the charting library is most of the bundle).
       { path: "team/:abbr", lazy: () => import("./pages/TeamPage").then((m) => ({ Component: m.TeamPage })) },
       { path: "ratings", element: <RatingsPage /> },
+      { path: "players", lazy: () => import("./pages/PlayersPage").then((m) => ({ Component: m.PlayersPage })) },
+      { path: "player/:id", lazy: () => import("./pages/PlayerPage").then((m) => ({ Component: m.PlayerPage })) },
       // standings live on the home page now; keep old links working
       { path: "standings", element: <Navigate to="/" replace /> },
       { path: "track-record", lazy: () => import("./pages/TrackRecordPage").then((m) => ({ Component: m.TrackRecordPage })) },

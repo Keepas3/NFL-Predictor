@@ -26,6 +26,7 @@ export function Layout() {
           </Link>
           <nav className="nav">
             <NavLink to="/ratings">Ratings</NavLink>
+            <NavLink to="/players">Players</NavLink>
             <NavLink to="/track-record">Track record</NavLink>
             <NavLink to="/methodology"><span className="wide-only">How it works</span><span className="narrow-only">About</span></NavLink>
           </nav>

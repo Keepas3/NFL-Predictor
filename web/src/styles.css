@@ -594,3 +594,14 @@ td.strong { font-weight: 600; }
   .sport-switch { order: 1; }
   .topbar-inner > .nav { order: 2; flex-basis: 100%; }
 }
+
+/* players: the stat-category switch, and the category headings over a game log's columns */
+.cat-seg { margin: 0.2rem 0 0.8rem; flex-wrap: wrap; max-width: 100%; }
+.log-table .group-row th { border-bottom: 0; padding-bottom: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+.log-table .group-head { text-align: left; border-left: 1px solid var(--border); padding-left: 0.6rem; }
+.log-table .group-start { border-left: 1px solid var(--border); }
+.seasons-table + h3, .section h3 { margin: 1rem 0 0.4rem; font-size: 1rem; }
+@media (max-width: 640px) {
+  .cat-seg { border-radius: 12px; }
+  .cat-seg button { padding: 0.25rem 0.6rem; }
+}

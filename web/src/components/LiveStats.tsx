@@ -4,19 +4,11 @@ import { pct } from "../format";
 import type { BoxGroup, LiveBox } from "../live";
 import { periodName, periodSeconds } from "../live";
 import { ColTip, TeamLogo, TeamMark } from "./bits";
+import { PlayerName } from "./players";
+
+export { PlayerName };
 
 type Box = NonNullable<LiveBox>;
-
-/** A player's ESPN page (no player pages on this site yet). */
-export function PlayerName({ id, name }: { id?: string | null; name: string | null }) {
-  if (!name) return null;
-  if (!id) return <>{name}</>;
-  return (
-    <a href={`https://www.espn.com/nfl/player/_/id/${id}`} target="_blank" rel="noopener noreferrer" className="player-link" title={`${name} on ESPN`}>
-      {name}
-    </a>
-  );
-}
 
 // --- top performers ----------------------------------------------------------------
 

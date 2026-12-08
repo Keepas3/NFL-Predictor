@@ -13,6 +13,7 @@
     seasons/index.json        every season on file, newest first, with its first and last game date
     seasons/{season}/         a finished season: games.json (every result) and standings.json
                               (final, with each team's playoff finish)
+    players.json, players/    player stats: see export/players.py
 """
 
 from __future__ import annotations
@@ -28,7 +29,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from nfl_predictor import config
+from nfl_predictor import config, store
+from nfl_predictor.export import players as player_stats
 from nfl_predictor.ingest import espn, parse
 from nfl_predictor.model.engine import ReplayState, record_text
 from nfl_predictor.model.predict import ModelParams
@@ -119,6 +121,7 @@ def export(
     past_standings: dict[int, list[dict]] | None = None,
     weeks: list[dict] | None = None,
     season: int | None = None,
+    box: pd.DataFrame | None = None,
 ) -> str:
     """Write every file; returns a hash of the content (ignoring generated_at).
     `weeks`: the current season's calendar (parse.parse_calendar), for week labels and dates."""
@@ -251,6 +254,11 @@ def export(
 
     # finished seasons: results and final standings
     _archive(tmp, games, season, past_standings or {})
+
+    # players: this season's totals, a page each, and every finished season's totals
+    if box is None:
+        box = store.load_box()
+    player_stats.export_players(tmp, _write, box, games, season, availability, _week_label)
 
     # standings, with each team's last five results and next game (the home page's table)
     extras = _form_and_next(season_games, locks, forecasts, today)
