@@ -1,0 +1,49 @@
+"""Turn the ratings' forecast into the published one, with a breakdown of every step.
+
+    margin = team ratings + home field
+    total  = base total + total_offset
+    P(home win) = Phi(margin / sigma)
+
+The quarterback/injury layer (and rest, travel, weather) will slot in here as extra
+steps, each kept only if the backtest shows it helps.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+
+from nfl_predictor import config
+from nfl_predictor.model.ratings import RatingParams, norm_cdf
+
+
+@dataclass
+class ModelParams:
+    rating: RatingParams = field(default_factory=RatingParams)
+    version: str = "0"
+
+    @classmethod
+    def load(cls) -> ModelParams:
+        raw = config.params()
+        return cls(rating=RatingParams(**raw.get("rating", {})), version=raw.get("version", "0"))
+
+    def to_json(self) -> dict:
+        return asdict(self)
+
+
+def combine(params: ModelParams, base: dict) -> dict:
+    """Final forecast from the base prediction. Returns numbers + breakdown."""
+    margin = base["margin"]
+    total = base["total"] + params.rating.total_offset
+    steps = [
+        {"label": "Team ratings", "margin": base["margin"] - base.get("home_court_pts", 0.0)},
+        {"label": "Home field", "margin": base.get("home_court_pts", 0.0)},
+    ]
+    p_home = norm_cdf(margin / params.rating.sigma)
+    return {
+        "p_home": p_home,
+        "margin": margin,
+        "total": total,
+        "home_pts": (total + margin) / 2,
+        "away_pts": (total - margin) / 2,
+        "steps": steps,
+    }

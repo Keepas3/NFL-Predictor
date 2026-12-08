@@ -1,0 +1,138 @@
+name: Tick
+
+# One pipeline run: new results and box scores, refit, injury report, forecasts,
+# locks that are due, site export, then a Pages deploy if the site data changed.
+#
+# What starts it:
+# - An outside pinger (cron-job.org) every 10 minutes during game hours, through
+#   workflow_dispatch. GitHub's own cron runs hours late, too slow for locking a
+#   forecast 75 to 5 minutes before kickoff. Setup: README, "Turning on the pinger".
+# - An hourly GitHub cron as a late but reliable backstop if the pinger is down.
+# - Every push to main, so site and model changes go live at once.
+# Pings and cron runs first ask scripts/due_check.py (stdlib, seconds) whether
+# anything is due, and stop there when nothing is.
+#
+# State lives on the `data` branch (checked out into state/), never on main, so
+# your own pushes to main are never rejected because of bot commits.
+#
+# Public repository: runner minutes are free. If it ever becomes private, ten-
+# minute pings would use up the monthly allowance and this needs rethinking.
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run even if nothing is due"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: write # push the data branch
+  pages: write
+  id-token: write
+
+# One group, never cancelled: every run does whatever is due, so when GitHub drops
+# an older queued run (it keeps only the newest pending one) nothing is lost.
+concurrency:
+  group: tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the data branch
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: state
+
+      - name: Anything due?
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.force }}" = "true" ]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"; echo "forced by ${{ github.event_name }}"
+          else
+            python3 scripts/due_check.py state/state.json
+          fi
+
+      - if: steps.check.outputs.due == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - if: steps.check.outputs.due == 'true'
+        run: uv sync --frozen
+
+      - name: Run the pipeline
+        id: tick
+        if: steps.check.outputs.due == 'true'
+        env:
+          NFL_STATE_DIR: ${{ github.workspace }}/state
+        run: uv run python -m nfl_predictor.tick
+
+      - name: Commit state to the data branch
+        if: steps.check.outputs.due == 'true'
+        working-directory: state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No state changes"; exit 0; fi
+          locks=$(git diff --cached --unified=0 -- predictions.jsonl | grep -c '^+{' || true)
+          message="Tick $(date -u +%Y-%m-%dT%H:%MZ)"
+          if [ "$locks" -gt 0 ]; then message="$message: $locks forecast(s) locked"; fi
+          git commit -q -m "$message"
+          git push origin HEAD:data
+
+      - name: Should the site be redeployed?
+        id: decide
+        run: |
+          if [ "${{ steps.check.outputs.due }}" = "true" ] && { [ "${{ steps.tick.outputs.changed }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; }; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.decide.outputs.deploy == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the site
+        if: steps.decide.outputs.deploy == 'true'
+        working-directory: web
+        env:
+          # the privacy and terms pages link here for questions
+          VITE_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          npm ci
+          npm run build
+
+      - if: steps.decide.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: tick
+    if: needs.tick.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,69 @@
+{
+ "holdout_season": "2025",
+ "tune_seasons": [
+  "2016",
+  "2017",
+  "2018",
+  "2019",
+  "2020",
+  "2021",
+  "2022",
+  "2023",
+  "2024"
+ ],
+ "games": 285,
+ "variants": {
+  "model": {
+   "accuracy": 0.6403508771929824,
+   "brier": 0.22250506336883988,
+   "log_loss": 0.6365784399629487,
+   "margin_mae": 10.184904252993094,
+   "total_mae": 10.612831662763766,
+   "n": 285
+  },
+  "always_home": {
+   "accuracy": 0.5350877192982456,
+   "brier": 0.2481742520046884,
+   "log_loss": 0.6912529700044352,
+   "margin_mae": null,
+   "total_mae": null,
+   "n": 285
+  },
+  "market": {
+   "accuracy": 0.6697416974169742,
+   "brier": 0.21011788013730318,
+   "log_loss": 0.6075854573920543,
+   "margin_mae": 9.640221402214022,
+   "total_mae": 10.474169741697416,
+   "n": 271
+  },
+  "model_on_market_games": {
+   "accuracy": 0.6402214022140221,
+   "brier": 0.22123460825932667,
+   "log_loss": 0.633482899191076,
+   "margin_mae": 10.186040589298107,
+   "total_mae": 10.617131150848472,
+   "n": 271
+  }
+ },
+ "better_record_accuracy": 0.6578947368421053,
+ "comparisons": {
+  "model vs always home (log loss)": {
+   "mean_diff": -0.054674530041486584,
+   "lo": -0.09049864476994929,
+   "hi": -0.018280547219634936
+  },
+  "model vs always home (brier)": {
+   "mean_diff": -0.025669188635848546,
+   "lo": -0.04171151838298101,
+   "hi": -0.009418623763929225
+  },
+  "model vs market (log loss)": {
+   "mean_diff": 0.02589744179902186,
+   "lo": 0.0031029398053157276,
+   "hi": 0.0488008291945782
+  }
+ },
+ "sigma": 11.999999999999986,
+ "caveat": "The market line is the one ESPN shows for each game (close to kickoff), so it already knows the starting quarterbacks."
+}
