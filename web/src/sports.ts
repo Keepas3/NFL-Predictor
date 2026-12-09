@@ -8,4 +8,5 @@ export const THIS_SPORT = "nfl";
 export const SPORTS: { key: string; label: string; name: string; url: string }[] = [
   { key: "nba", label: "NBA", name: "NBA Forecaster", url: "https://keepas3.github.io/NBA-Predictor/" },
   { key: "nfl", label: "NFL", name: "NFL Forecaster", url: "https://keepas3.github.io/NFL-Predictor/" },
+  { key: "mlb", label: "MLB", name: "MLB Forecaster", url: "https://keepas3.github.io/MLB-Predictor/" },
 ];
