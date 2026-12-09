@@ -585,13 +585,24 @@ td.strong { font-weight: 600; }
   .standings-table td { overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* the sport switcher: right of the nav on wide screens, beside the brand on phones */
-.sport-switch { margin-left: auto; display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 999px; padding: 2px; font-size: 0.82rem; white-space: nowrap; }
-.sport-switch a, .sport-switch span { padding: 0.18rem 0.6rem; border-radius: 999px; text-decoration: none; color: var(--text-secondary); }
-.sport-switch a:hover { color: var(--text-primary); background: var(--surface-0); }
-.sport-switch .active { color: var(--text-primary); background: var(--surface-0); font-weight: 600; }
+/* the sport menu: right of the nav on wide screens, beside the brand on phones (same as the hub page) */
+.sport-menu { margin-left: auto; position: relative; }
+.sport-menu-button { font: inherit; font-size: 0.88rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.sport-menu-button:hover, .sport-menu-button[aria-expanded="true"] { background: var(--surface-0); }
+.sport-menu-button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.sport-menu-button .chev { font-size: 0.7rem; color: var(--text-secondary); transition: transform 0.15s; }
+.sport-menu-button[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.sport-menu-list { position: absolute; right: 0; top: calc(100% + 6px); min-width: 14rem; margin: 0; padding: 4px; list-style: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); z-index: 20; }
+.sport-menu-list a { display: flex; flex-direction: column; padding: 0.45rem 0.7rem; border-radius: 8px; text-decoration: none; color: var(--text-primary); }
+.sport-menu-list a:hover, .sport-menu-list a:focus-visible { background: var(--surface-0); outline: none; }
+.sport-menu-list a:focus-visible { box-shadow: inset 0 0 0 2px var(--series-1); }
+.sport-menu-list a.active .sport-menu-name::after { content: " ✓"; color: var(--accent); }
+.sport-menu-name { font-weight: 600; }
+.sport-menu-detail { font-size: 0.8rem; color: var(--text-secondary); }
+.sport-menu-group { padding: 0.5rem 0.7rem 0.15rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); border-top: 1px solid var(--border); margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .sport-menu-button .chev { transition: none; } }
 @media (max-width: 640px) {
-  .sport-switch { order: 1; }
+  .sport-menu { order: 1; }
   .topbar-inner > .nav { order: 2; flex-basis: 100%; }
 }
 

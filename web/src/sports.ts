@@ -2,6 +2,7 @@
  * they work from a local dev server too. When a new sport's site goes live, add it here (and on
  * the hub page, https://keepas3.github.io/). */
 export const HUB_URL = "https://keepas3.github.io/";
+export const HUB_NAME = "My Hub";
 
 export const THIS_SPORT = "nfl";
 

@@ -3,7 +3,7 @@ import { useDay, useMeta } from "./api";
 import { TeamMark } from "./components/bits";
 import { etDate } from "./format";
 import { useLiveScoreboard } from "./live";
-import { HUB_URL, SPORTS, THIS_SPORT } from "./sports";
+import { SportMenu } from "./components/SportMenu";
 
 /** The brand mark: the same football as the browser-tab icon (index.html), leather brown in either theme. */
 function Football() {
@@ -30,7 +30,7 @@ export function Layout() {
             <NavLink to="/track-record">Track record</NavLink>
             <NavLink to="/methodology"><span className="wide-only">How it works</span><span className="narrow-only">About</span></NavLink>
           </nav>
-          <SportSwitch />
+          <SportMenu />
         </div>
         <LiveBanner />
       </header>
@@ -54,21 +54,6 @@ export function Layout() {
   );
 }
 
-/** Links to the other sports' forecasters and the hub page above them; this sport is highlighted. */
-function SportSwitch() {
-  return (
-    <nav className="sport-switch" aria-label="Sports">
-      <a href={HUB_URL} title="All sports: today's games and every forecaster">All</a>
-      {SPORTS.map((s) =>
-        s.key === THIS_SPORT ? (
-          <span key={s.key} className="active" aria-current="page">{s.label}</span>
-        ) : (
-          <a key={s.key} href={s.url} title={s.name}>{s.label}</a>
-        ),
-      )}
-    </nav>
-  );
-}
 
 /** Today's games that are live right now, on every page. Polls only while something is live or about to kick off. */
 function LiveBanner() {
