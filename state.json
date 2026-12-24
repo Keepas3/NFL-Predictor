@@ -1,10 +1,10 @@
 {
  "awaiting_results": [],
- "export_hash": "295b71f5c3972549",
- "last_run": "2026-12-24T00:17:11+00:00",
+ "export_hash": "3ad3b7f5a0906990",
+ "last_run": "2026-12-24T06:13:32+00:00",
  "upcoming": [
   {
-   "early": false,
+   "early": true,
    "final": false,
    "id": "401873140",
    "tip": "2026-12-25T01:15:00+00:00"
@@ -32,6 +32,12 @@
    "final": false,
    "id": "401873145",
    "tip": "2026-12-26T21:30:00+00:00"
+  },
+  {
+   "early": false,
+   "final": false,
+   "id": "401873147",
+   "tip": "2026-12-27T01:00:00+00:00"
   }
  ]
 }
