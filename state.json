@@ -1,19 +1,13 @@
 {
  "awaiting_results": [
   {
-   "id": "401873145",
-   "tip": "2026-12-26T21:30:00+00:00"
-  }
- ],
- "export_hash": "e96c1ae6ef2aaa1b",
- "last_run": "2026-12-26T21:45:36+00:00",
- "upcoming": [
-  {
-   "early": true,
-   "final": false,
    "id": "401873147",
    "tip": "2026-12-27T01:00:00+00:00"
-  },
+  }
+ ],
+ "export_hash": "fc323e6de200df9b",
+ "last_run": "2026-12-27T01:28:22+00:00",
+ "upcoming": [
   {
    "early": true,
    "final": false,
@@ -63,7 +57,7 @@
    "tip": "2026-12-27T21:25:00+00:00"
   },
   {
-   "early": false,
+   "early": true,
    "final": false,
    "id": "401873154",
    "tip": "2026-12-28T01:20:00+00:00"
