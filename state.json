@@ -1,11 +1,11 @@
 {
  "awaiting_results": [],
- "export_hash": "8e8cb67af60f881e",
- "last_run": "2026-12-31T18:40:55+00:00",
+ "export_hash": "a8a6d2954912b0d7",
+ "last_run": "2027-01-01T00:27:56+00:00",
  "upcoming": [
   {
    "early": true,
-   "final": false,
+   "final": true,
    "id": "401873156",
    "tip": "2027-01-01T01:15:00+00:00"
   },
@@ -68,6 +68,24 @@
    "final": false,
    "id": "401873167",
    "tip": "2027-01-03T18:00:00+00:00"
+  },
+  {
+   "early": false,
+   "final": false,
+   "id": "401873168",
+   "tip": "2027-01-03T21:05:00+00:00"
+  },
+  {
+   "early": false,
+   "final": false,
+   "id": "401873169",
+   "tip": "2027-01-03T21:25:00+00:00"
+  },
+  {
+   "early": false,
+   "final": false,
+   "id": "401873170",
+   "tip": "2027-01-03T21:25:00+00:00"
   }
  ]
 }
